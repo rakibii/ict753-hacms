@@ -156,11 +156,39 @@ and native mobile apps.
 - Final technical report covering design decisions, limitations, business value and a deployment roadmap
 - Live group demonstration and handover guide, with every member able to explain their contribution
 
+## 13. Running it
+
+```bash
+# API (24 tests, no database needed for the rule tests)
+cd backend
+pip install -r requirements.txt
+API_SECRET_KEY=$(openssl rand -hex 32) python -m pytest tests -q
+API_SECRET_KEY=$(openssl rand -hex 32) uvicorn app.main:app --reload   # docs at /docs
+
+# Database
+psql -f database/migrations/001_initial_schema.sql
+psql -f database/migrations/002_kpi_views.sql
+
+# Synthetic data and the dashboard payload
+cd database/seed
+python generate_seed.py --out ./out
+python build_kpi_summary.py --seed ./out
+
+# Dashboard prototype — open directly, no build step
+open frontend/prototype/index.html
+```
+
+Demonstration accounts are listed in `backend/app/deps.py`. Get a token from
+`POST /auth/demo-token` with a `user_id`, then call the appointment endpoints with it.
+
 ## 13. Repository layout
 
 ```
-backend/     FastAPI services, booking rules, RBAC
-frontend/    React (Next.js) screens
+backend/
+  app/         FastAPI services: auth, RBAC, audit, appointment rules
+  tests/       booking-rule and role-access tests
+frontend/
+  prototype/   operational dashboard prototype (opens from disk)
 database/    schema migrations and the synthetic seed-data generator
 docs/
   proposal/     Assessment 2 — project proposal

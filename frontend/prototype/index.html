@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HACMS — Operational dashboard (prototype)</title>
+<style>
+  :root {
+    --surface-0:#f7f7f7; --surface-1:#ffffff; --border:#e3e3e3;
+    --text-primary:#191919; --text-secondary:#666666;
+    --series-1:#257de0; --grid:#ededed;
+    --good:#008a17; --warning:#f2a600; --serious:#ec4647;
+  }
+  :root[data-theme="dark"] {
+    --surface-0:#111111; --surface-1:#191919; --border:#333333;
+    --text-primary:#efefef; --text-secondary:#9c9c9c;
+    --series-1:#338ced; --grid:#2a2a2a;
+    --good:#0aac23; --warning:#d28e05; --serious:#eb6263;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--surface-0); color:var(--text-primary);
+         font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  .wrap { max-width:1060px; margin:0 auto; padding:24px 20px 48px; }
+  header { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; margin-bottom:4px; }
+  h1 { font-size:21px; margin:0; font-weight:650; letter-spacing:-0.01em; }
+  .sub { color:var(--text-secondary); font-size:13px; margin:0 0 20px; }
+  .chip { font-size:12px; padding:3px 9px; border-radius:999px; border:1px solid var(--border);
+          background:var(--surface-1); color:var(--text-secondary); }
+  .controls { display:flex; gap:10px; align-items:center; flex-wrap:wrap;
+              padding:12px 14px; background:var(--surface-1); border:1px solid var(--border);
+              border-radius:10px; margin-bottom:18px; }
+  label { font-size:13px; color:var(--text-secondary); }
+  select, button { font:inherit; font-size:13px; padding:6px 10px; border-radius:7px;
+                   border:1px solid var(--border); background:var(--surface-1);
+                   color:var(--text-primary); cursor:pointer; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(168px,1fr)); gap:12px; margin-bottom:22px; }
+  .tile { background:var(--surface-1); border:1px solid var(--border); border-radius:10px; padding:14px 16px; }
+  .tile .k { font-size:12px; color:var(--text-secondary); margin-bottom:6px; }
+  .tile .v { font-size:27px; font-weight:640; letter-spacing:-0.02em; font-variant-numeric:tabular-nums; }
+  .tile .n { font-size:12px; color:var(--text-secondary); margin-top:4px; }
+  .status { display:inline-flex; align-items:center; gap:5px; font-size:12px; margin-top:6px; }
+  .dot { width:8px; height:8px; border-radius:2px; display:inline-block; }
+  .panel { background:var(--surface-1); border:1px solid var(--border); border-radius:10px;
+           padding:18px 18px 10px; margin-bottom:18px; }
+  .panel h2 { font-size:15px; margin:0 0 2px; font-weight:620; }
+  .panel p.note { font-size:12px; color:var(--text-secondary); margin:0 0 16px; }
+  .bars { display:flex; flex-direction:column; gap:10px; }
+  .row { display:grid; grid-template-columns:92px 1fr 54px; align-items:center; gap:12px; }
+  .row .lab { font-size:13px; color:var(--text-secondary); }
+  .track { position:relative; height:16px; background:var(--grid); border-radius:4px; }
+  .fill { position:absolute; inset:0 auto 0 0; background:var(--series-1);
+          border-radius:0 4px 4px 0; transition:width .2s ease; }
+  .row .val { font-size:13px; text-align:right; font-variant-numeric:tabular-nums; color:var(--text-primary); }
+  .row:hover .fill { filter:brightness(1.08); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--border); }
+  th { font-weight:600; color:var(--text-secondary); font-size:12px; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .hidden { display:none; }
+  footer { font-size:12px; color:var(--text-secondary); margin-top:26px; line-height:1.6; }
+  #tip { position:fixed; pointer-events:none; opacity:0; transition:opacity .12s;
+         background:var(--surface-1); border:1px solid var(--border); border-radius:7px;
+         padding:7px 10px; font-size:12px; box-shadow:0 4px 14px rgba(0,0,0,.12); z-index:10; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Operational dashboard</h1>
+    <span class="chip" id="roleChip">Signed in as Clinic manager</span>
+  </header>
+  <p class="sub">HACMS prototype · ICT753 Project 03 · figures computed from the seeded synthetic dataset</p>
+
+  <div class="controls">
+    <label for="clinic">Clinic</label>
+    <select id="clinic"></select>
+    <button id="themeBtn" type="button">Dark mode</button>
+    <button id="tableBtn" type="button">Show table view</button>
+  </div>
+
+  <div class="tiles" id="tiles"></div>
+
+  <section class="panel">
+    <h2>No-show rate by weekday</h2>
+    <p class="note">Percentage of eligible appointments recorded as a no-show, on a fixed 0–30% scale. Hover a bar for counts.</p>
+    <div class="bars" id="bars"></div>
+    <div class="row" style="margin-top:4px">
+      <span></span>
+      <span style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-secondary)">
+        <span>0%</span><span>10%</span><span>20%</span><span>30%</span></span>
+      <span></span>
+    </div>
+    <div id="tableView" class="hidden" style="margin-top:16px">
+      <table>
+        <thead><tr><th>Weekday</th><th class="num">Appointments</th><th class="num">No-show rate</th></tr></thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    Synthetic data only — no real patient records, no live clinical integration.
+    Scenario estimates are labelled as estimates, never verified clinical outcomes.<br>
+    Role-based access is enforced by the API, not by this page: a reception account
+    requesting these analytics receives HTTP 403 and the denial is written to the audit log.
+  </footer>
+</div>
+<div id="tip" role="status"></div>
+
+<script id="kpi-data" type="application/json">{
+  "generated_from": "synthetic seed data",
+  "clinics": [
+    {
+      "clinic_id": 1,
+      "name": "Woy Woy Community Clinic",
+      "eligible_appointments": 9833,
+      "no_show_rate_pct": 22.8,
+      "cancellation_rate_pct": 7.8,
+      "utilisation_pct": 54.9,
+      "unused_hours": 2944,
+      "median_lead_days": 11.3,
+      "no_show_by_weekday": [
+        {
+          "weekday": "Monday",
+          "no_show_rate_pct": 23.2,
+          "appointments": 1963
+        },
+        {
+          "weekday": "Tuesday",
+          "no_show_rate_pct": 22.6,
+          "appointments": 1980
+        },
+        {
+          "weekday": "Wednesday",
+          "no_show_rate_pct": 23.3,
+          "appointments": 1935
+        },
+        {
+          "weekday": "Thursday",
+          "no_show_rate_pct": 22.3,
+          "appointments": 1957
+        },
+        {
+          "weekday": "Friday",
+          "no_show_rate_pct": 22.3,
+          "appointments": 1998
+        }
+      ]
+    },
+    {
+      "clinic_id": 2,
+      "name": "Gosford Allied Health",
+      "eligible_appointments": 10442,
+      "no_show_rate_pct": 21.9,
+      "cancellation_rate_pct": 8.0,
+      "utilisation_pct": 55.6,
+      "unused_hours": 3067,
+      "median_lead_days": 11.3,
+      "no_show_by_weekday": [
+        {
+          "weekday": "Monday",
+          "no_show_rate_pct": 22.1,
+          "appointments": 2108
+        },
+        {
+          "weekday": "Tuesday",
+          "no_show_rate_pct": 21.6,
+          "appointments": 2080
+        },
+        {
+          "weekday": "Wednesday",
+          "no_show_rate_pct": 22.6,
+          "appointments": 2066
+        },
+        {
+          "weekday": "Thursday",
+          "no_show_rate_pct": 21.2,
+          "appointments": 2058
+        },
+        {
+          "weekday": "Friday",
+          "no_show_rate_pct": 22.0,
+          "appointments": 2130
+        }
+      ]
+    },
+    {
+      "clinic_id": 3,
+      "name": "Newcastle West Clinic",
+      "eligible_appointments": 9826,
+      "no_show_rate_pct": 23.1,
+      "cancellation_rate_pct": 8.0,
+      "utilisation_pct": 54.2,
+      "unused_hours": 2987,
+      "median_lead_days": 11.2,
+      "no_show_by_weekday": [
+        {
+          "weekday": "Monday",
+          "no_show_rate_pct": 23.5,
+          "appointments": 1934
+        },
+        {
+          "weekday": "Tuesday",
+          "no_show_rate_pct": 23.1,
+          "appointments": 1954
+        },
+        {
+          "weekday": "Wednesday",
+          "no_show_rate_pct": 23.0,
+          "appointments": 1943
+        },
+        {
+          "weekday": "Thursday",
+          "no_show_rate_pct": 23.2,
+          "appointments": 1958
+        },
+        {
+          "weekday": "Friday",
+          "no_show_rate_pct": 22.7,
+          "appointments": 2037
+        }
+      ]
+    }
+  ]
+}</script>
+<script>
+// The React build fetches /api/kpi from the FastAPI service. This prototype reads the
+// same payload inlined above so the page opens from disk with no server.
+const DATA = JSON.parse(document.getElementById('kpi-data').textContent);
+const $ = (id) => document.getElementById(id);
+const tip = $('tip');
+
+function statusOf(pct) {
+  if (pct < 15) return ['good', 'Within target'];
+  if (pct < 20) return ['warning', 'Above target'];
+  return ['serious', 'Well above target'];
+}
+
+function render(clinic) {
+  const [state, labelText] = statusOf(clinic.no_show_rate_pct);
+  $('tiles').innerHTML = [
+    ['No-show rate', clinic.no_show_rate_pct + '%',
+     `of ${clinic.eligible_appointments.toLocaleString()} eligible appointments`,
+     `<span class="status"><span class="dot" style="background:var(--${state})"></span>${labelText}</span>`],
+    ['Utilisation', clinic.utilisation_pct + '%', 'occupied ÷ available minutes', ''],
+    ['Unused capacity', clinic.unused_hours.toLocaleString() + ' h', 'rostered but not occupied', ''],
+    ['Late cancellations', clinic.cancellation_rate_pct + '%', 'of eligible appointments', ''],
+    ['Median lead time', clinic.median_lead_days + ' days', 'booking to appointment', ''],
+  ].map(([k, v, n, extra]) =>
+    `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div>
+     <div class="n">${n}</div>${extra}</div>`).join('');
+
+  const AXIS_MAX = 30;   // fixed zero-based scale: bars encode the rate, not its rank
+  $('bars').innerHTML = clinic.no_show_by_weekday.map(d => `
+    <div class="row" data-day="${d.weekday}" data-n="${d.appointments}" data-pct="${d.no_show_rate_pct}">
+      <span class="lab">${d.weekday}</span>
+      <span class="track"><span class="fill" style="width:${(d.no_show_rate_pct / AXIS_MAX * 100).toFixed(1)}%"></span></span>
+      <span class="val">${d.no_show_rate_pct}%</span>
+    </div>`).join('');
+
+  $('tableBody').innerHTML = clinic.no_show_by_weekday.map(d =>
+    `<tr><td>${d.weekday}</td><td class="num">${d.appointments.toLocaleString()}</td>
+     <td class="num">${d.no_show_rate_pct}%</td></tr>`).join('');
+}
+
+$('clinic').innerHTML = DATA.clinics.map(c =>
+  `<option value="${c.clinic_id}">${c.name}</option>`).join('');
+$('clinic').onchange = e =>
+  render(DATA.clinics.find(c => c.clinic_id === Number(e.target.value)));
+
+$('themeBtn').onclick = () => {
+  const dark = document.documentElement.dataset.theme === 'dark';
+  document.documentElement.dataset.theme = dark ? 'light' : 'dark';
+  $('themeBtn').textContent = dark ? 'Dark mode' : 'Light mode';
+};
+$('tableBtn').onclick = () => {
+  const v = $('tableView'); const shown = !v.classList.contains('hidden');
+  v.classList.toggle('hidden');
+  $('tableBtn').textContent = shown ? 'Show table view' : 'Hide table view';
+};
+
+document.addEventListener('mousemove', (e) => {
+  const row = e.target.closest('.row');
+  if (!row) { tip.style.opacity = 0; return; }
+  tip.innerHTML = `<strong>${row.dataset.day}</strong><br>${row.dataset.pct}% no-show<br>
+                   ${Number(row.dataset.n).toLocaleString()} appointments`;
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - 170) + 'px';
+  tip.style.top = (e.clientY + 14) + 'px';
+  tip.style.opacity = 1;
+});
+
+render(DATA.clinics[0]);
+</script>
+</body>
+</html>

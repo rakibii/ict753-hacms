@@ -1,0 +1,116 @@
+{
+  "generated_from": "synthetic seed data",
+  "clinics": [
+    {
+      "clinic_id": 1,
+      "name": "Woy Woy Community Clinic",
+      "eligible_appointments": 9833,
+      "no_show_rate_pct": 22.8,
+      "cancellation_rate_pct": 7.8,
+      "utilisation_pct": 54.9,
+      "unused_hours": 2944,
+      "median_lead_days": 11.3,
+      "no_show_by_weekday": [
+        {
+          "weekday": "Monday",
+          "no_show_rate_pct": 23.2,
+          "appointments": 1963
+        },
+        {
+          "weekday": "Tuesday",
+          "no_show_rate_pct": 22.6,
+          "appointments": 1980
+        },
+        {
+          "weekday": "Wednesday",
+          "no_show_rate_pct": 23.3,
+          "appointments": 1935
+        },
+        {
+          "weekday": "Thursday",
+          "no_show_rate_pct": 22.3,
+          "appointments": 1957
+        },
+        {
+          "weekday": "Friday",
+          "no_show_rate_pct": 22.3,
+          "appointments": 1998
+        }
+      ]
+    },
+    {
+      "clinic_id": 2,
+      "name": "Gosford Allied Health",
+      "eligible_appointments": 10442,
+      "no_show_rate_pct": 21.9,
+      "cancellation_rate_pct": 8.0,
+      "utilisation_pct": 55.6,
+      "unused_hours": 3067,
+      "median_lead_days": 11.3,
+      "no_show_by_weekday": [
+        {
+          "weekday": "Monday",
+          "no_show_rate_pct": 22.1,
+          "appointments": 2108
+        },
+        {
+          "weekday": "Tuesday",
+          "no_show_rate_pct": 21.6,
+          "appointments": 2080
+        },
+        {
+          "weekday": "Wednesday",
+          "no_show_rate_pct": 22.6,
+          "appointments": 2066
+        },
+        {
+          "weekday": "Thursday",
+          "no_show_rate_pct": 21.2,
+          "appointments": 2058
+        },
+        {
+          "weekday": "Friday",
+          "no_show_rate_pct": 22.0,
+          "appointments": 2130
+        }
+      ]
+    },
+    {
+      "clinic_id": 3,
+      "name": "Newcastle West Clinic",
+      "eligible_appointments": 9826,
+      "no_show_rate_pct": 23.1,
+      "cancellation_rate_pct": 8.0,
+      "utilisation_pct": 54.2,
+      "unused_hours": 2987,
+      "median_lead_days": 11.2,
+      "no_show_by_weekday": [
+        {
+          "weekday": "Monday",
+          "no_show_rate_pct": 23.5,
+          "appointments": 1934
+        },
+        {
+          "weekday": "Tuesday",
+          "no_show_rate_pct": 23.1,
+          "appointments": 1954
+        },
+        {
+          "weekday": "Wednesday",
+          "no_show_rate_pct": 23.0,
+          "appointments": 1943
+        },
+        {
+          "weekday": "Thursday",
+          "no_show_rate_pct": 23.2,
+          "appointments": 1958
+        },
+        {
+          "weekday": "Friday",
+          "no_show_rate_pct": 22.7,
+          "appointments": 2037
+        }
+      ]
+    }
+  ]
+}
