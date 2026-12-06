@@ -193,6 +193,7 @@ database/    schema migrations and the synthetic seed-data generator
 docs/
   proposal/     Assessment 2 — project proposal
   design/       Assessment 3 — design and prototype, diagrams
+  design/ui-ux/ UI/UX screens: 28 images with descriptions and build notes
   meetings/     weekly meeting minutes (template included)
   weekly-logs/  individual weekly activity logs
 .github/     CI workflow and pull request template
