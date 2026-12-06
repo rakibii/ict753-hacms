@@ -174,9 +174,15 @@ cd database/seed
 python generate_seed.py --out ./out
 python build_kpi_summary.py --seed ./out
 
-# Dashboard prototype — open directly, no build step
-open frontend/prototype/index.html
+# Web interface (Next.js) — runs on a built-in mock API until the API is complete
+cd frontend
+npm ci
+npm run dev        # http://localhost:3000, demo password: hacms-demo
+npm test           # business-rule tests for the mock API
 ```
+
+The front end's own guide — demo accounts, how to demonstrate each acceptance scenario, and the API contract the
+FastAPI service needs to meet — is in [frontend/README.md](frontend/README.md).
 
 Demonstration accounts are listed in `backend/app/deps.py`. Get a token from
 `POST /auth/demo-token` with a `user_id`, then call the appointment endpoints with it.
@@ -188,7 +194,9 @@ backend/
   app/         FastAPI services: auth, RBAC, audit, appointment rules
   tests/       booking-rule and role-access tests
 frontend/
-  prototype/   operational dashboard prototype (opens from disk)
+  src/         Next.js web interface: all 28 screens, mock API, Chart.js charts
+  tests/       business-rule tests for the mock API (Vitest)
+  prototype/   earlier operational dashboard prototype (opens from disk)
 database/    schema migrations and the synthetic seed-data generator
 docs/
   proposal/     Assessment 2 — project proposal

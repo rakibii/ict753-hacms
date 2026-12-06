@@ -1,0 +1,33 @@
+{
+  "name": "hacms-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "HACMS web interface (Next.js). Runs against a built-in mock API until the FastAPI service is ready.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/inter": "^5.3.1",
+    "@fontsource/space-grotesk": "^5.3.1",
+    "chart.js": "^4.6.3",
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-chartjs-2": "^6.0.0",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.2.0",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  }
+}
