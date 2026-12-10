@@ -1,47 +1,60 @@
-"""Authentication: password hashing and bearer tokens.
+"""Passwords and session tokens.
 
-Secrets come from the environment; nothing is hard-coded. See .env.example.
+Passwords are stored as bcrypt hashes. A session token is 256 random bits handed to the
+browser once; the database keeps only an HMAC-SHA-256 digest of it, keyed with
+API_SECRET_KEY, so a copy of the database cannot be used to sign in.
 """
 from __future__ import annotations
 
-import os
-from datetime import datetime, timedelta, timezone
+import hashlib
+import hmac
+import secrets
 
-import jwt
-from passlib.context import CryptContext
+import bcrypt
 
-ALGORITHM = "HS256"
-TOKEN_TTL_MINUTES = 60
+from .config import get_settings
 
-_pwd = CryptContext(schemes=["bcrypt"], deprecated="auto")
+BCRYPT_ROUNDS = 12
+MAX_PASSWORD_BYTES = 72  # bcrypt's limit
 
-
-def _secret() -> str:
-    secret = os.environ.get("API_SECRET_KEY")
-    if not secret:
-        raise RuntimeError("API_SECRET_KEY is not set; refusing to start")
-    return secret
+# Checked when the email is unknown, so a wrong email takes as long as a wrong password.
+_DUMMY_HASH = bcrypt.hashpw(b"not-a-real-password", bcrypt.gensalt(rounds=BCRYPT_ROUNDS))
 
 
-def hash_password(plain: str) -> str:
-    return _pwd.hash(plain)
+def hash_password(plain: str, rounds: int = BCRYPT_ROUNDS) -> str:
+    data = plain.encode("utf-8")
+    if len(data) > MAX_PASSWORD_BYTES:
+        raise ValueError("password is longer than 72 bytes")
+    return bcrypt.hashpw(data, bcrypt.gensalt(rounds=rounds)).decode("ascii")
 
 
-def verify_password(plain: str, hashed: str) -> bool:
-    return _pwd.verify(plain, hashed)
+def verify_password(plain: str, hashed: str | None) -> bool:
+    data = plain.encode("utf-8")
+    if len(data) > MAX_PASSWORD_BYTES:
+        return False
+    try:
+        return bcrypt.checkpw(data, (hashed or "").encode("ascii") or _DUMMY_HASH)
+    except ValueError:
+        return False
 
 
-def issue_token(user_id: int, role: str, clinic_id: int | None) -> str:
-    now = datetime.now(timezone.utc)
-    payload = {
-        "sub": str(user_id),
-        "role": role,
-        "clinic_id": clinic_id,
-        "iat": now,
-        "exp": now + timedelta(minutes=TOKEN_TTL_MINUTES),
-    }
-    return jwt.encode(payload, _secret(), algorithm=ALGORITHM)
+def burn_time() -> None:
+    """Spend the same effort as a real password check."""
+    bcrypt.checkpw(b"x", _DUMMY_HASH)
 
 
-def decode_token(token: str) -> dict:
-    return jwt.decode(token, _secret(), algorithms=[ALGORITHM])
+def new_token() -> str:
+    return secrets.token_urlsafe(32)
+
+
+def token_digest(token: str) -> str:
+    key = get_settings().secret_key.encode("utf-8")
+    return hmac.new(key, token.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+_WORDS = ["harbour", "wattle", "ember", "lagoon", "granite", "saltbush", "kestrel", "banksia", "coral", "ridge"]
+
+
+def one_time_password() -> str:
+    """A readable one-time password, shown once; the user must change it at first sign-in."""
+    return f"{secrets.choice(_WORDS)}-{secrets.choice(_WORDS)}-{secrets.randbelow(9000) + 1000}"
