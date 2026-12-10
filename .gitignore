@@ -5,6 +5,7 @@ __pycache__/
 venv/
 .pytest_cache/
 .mypy_cache/
+.ruff_cache/
 
 # Node
 node_modules/
@@ -33,3 +34,6 @@ Thumbs.db
 
 # Office temp files
 ~$*
+
+# Logs
+*.log

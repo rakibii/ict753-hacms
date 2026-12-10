@@ -8,21 +8,37 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hacms
+          POSTGRES_PASSWORD: hacms
+          POSTGRES_DB: hacms_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U hacms"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      TEST_DATABASE_URL: postgresql://hacms:hacms@localhost:5432/hacms_test
+      API_SECRET_KEY: ci-only-secret-not-used-anywhere-else-0123456789
     steps:
       - uses: actions/checkout@v4
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install and test
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install
         run: |
-          if [ -f backend/requirements.txt ]; then
-            python -m pip install --upgrade pip
-            pip install -r backend/requirements.txt
-            pytest backend -q
-          else
-            echo "Backend not scaffolded yet - skipping."
-          fi
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt
+      - name: Migrations, rule tests and integration tests against PostgreSQL
+        working-directory: backend
+        run: python -m pytest tests -q
 
   frontend:
     runs-on: ubuntu-latest
@@ -34,13 +50,10 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - name: Install and test
+      - name: Install, type-check, build and test
+        working-directory: frontend
         run: |
-          if [ -f frontend/package.json ]; then
-            cd frontend
-            npm ci
-            npm run build --if-present
-            npm test --if-present
-          else
-            echo "Frontend not scaffolded yet - skipping."
-          fi
+          npm ci
+          npm run typecheck
+          npm run build
+          npm test

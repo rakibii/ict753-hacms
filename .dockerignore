@@ -1,0 +1,9 @@
+# Build context for backend/Dockerfile: only the API and the migrations are needed.
+**/__pycache__
+**/.pytest_cache
+**/.venv
+**/.ruff_cache
+.git
+frontend
+docs
+.env

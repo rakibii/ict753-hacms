@@ -1,0 +1,58 @@
+# The whole HACMS system: PostgreSQL, the API and the web interface.
+#
+#   cp .env.example .env        then set API_SECRET_KEY (for example: openssl rand -hex 32)
+#   docker compose up --build   web interface http://localhost:3000, API docs http://localhost:8000/docs
+#
+# Synthetic data only. With HACMS_RESEED_IF_STALE=true (the default here, as in the mock API) the
+# data is regenerated around today whenever the API starts on a new day.
+name: hacms
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: hacms
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hacms}
+      POSTGRES_DB: hacms
+    volumes:
+      - hacms-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hacms -d hacms"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    # Not published by default; uncomment to reach the database from the host (psql, pgAdmin).
+    # ports: ["5433:5432"]
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://hacms:${POSTGRES_PASSWORD:-hacms}@db:5432/hacms
+      API_SECRET_KEY: ${API_SECRET_KEY:?Set API_SECRET_KEY in .env (see .env.example)}
+      HACMS_MIGRATE_ON_START: "true"
+      HACMS_RESEED_IF_STALE: ${HACMS_RESEED_IF_STALE:-true}
+      HACMS_DEMO_TOOLS: ${HACMS_DEMO_TOOLS:-true}
+      HACMS_DEMO_NOW: ${HACMS_DEMO_NOW:-}
+      CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  web:
+    build:
+      context: frontend
+      args:
+        NEXT_PUBLIC_API_MODE: live
+        NEXT_PUBLIC_API_BASE_URL: http://localhost:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+
+volumes:
+  hacms-data:
