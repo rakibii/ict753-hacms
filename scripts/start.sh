@@ -1,0 +1,193 @@
+#!/usr/bin/env bash
+# HACMS launcher for macOS and Linux.
+#
+#   scripts/start.sh            the whole system: Docker if it is running, otherwise a local PostgreSQL
+#   scripts/start.sh docker     PostgreSQL, API and web interface in Docker (Docker Desktop)
+#   scripts/start.sh native     local PostgreSQL 15+ (Postgres.app or Homebrew), Python 3.11+, Node 20.9+
+#   scripts/start.sh mock       only the web interface, on its built-in mock API (needs Node only)
+#
+# Then open http://localhost:3000 (the script opens it for you). Press Ctrl+C to stop.
+# Written for the bash 3.2 that ships with macOS.
+
+set -u
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+MODE="${1:-auto}"
+WEB_URL="http://localhost:3000"
+API_URL="http://localhost:8000"
+
+say()  { printf '\n\033[1m%s\033[0m\n' "$*"; }
+note() { printf '  %s\n' "$*"; }
+fail() { printf '\n\033[31m%s\033[0m\n' "$*" >&2; exit 1; }
+
+# Tools installed by Homebrew, Postgres.app or nvm are often not on the PATH of a double-clicked script.
+for d in /opt/homebrew/bin /usr/local/bin /Applications/Postgres.app/Contents/Versions/latest/bin \
+         /opt/homebrew/opt/postgresql@17/bin /opt/homebrew/opt/postgresql@16/bin /opt/homebrew/opt/postgresql@15/bin \
+         /usr/local/opt/postgresql@17/bin /usr/local/opt/postgresql@16/bin /usr/local/opt/postgresql@15/bin \
+         /Applications/Docker.app/Contents/Resources/bin; do
+  [ -d "$d" ] && PATH="$d:$PATH"
+done
+if [ -s "$HOME/.nvm/nvm.sh" ]; then . "$HOME/.nvm/nvm.sh" >/dev/null 2>&1; fi
+export PATH
+
+open_when_ready() {  # $1 = URL to wait for, then open in the browser
+  ( for _ in $(seq 1 180); do
+      if curl -fsS -o /dev/null "$1" 2>/dev/null; then
+        if command -v open >/dev/null; then open "$WEB_URL"; elif command -v xdg-open >/dev/null; then xdg-open "$WEB_URL"; fi
+        exit 0
+      fi
+      sleep 1
+    done ) &
+}
+
+ensure_env() {  # a .env with a real API_SECRET_KEY
+  if [ ! -f "$ROOT/.env" ]; then cp "$ROOT/.env.example" "$ROOT/.env"; fi
+  if grep -q '^API_SECRET_KEY=change-me' "$ROOT/.env" || ! grep -q '^API_SECRET_KEY=' "$ROOT/.env"; then
+    key="$(openssl rand -hex 32 2>/dev/null || python3 -c 'import secrets; print(secrets.token_hex(32))')"
+    grep -v '^API_SECRET_KEY=' "$ROOT/.env" > "$ROOT/.env.tmp"
+    printf 'API_SECRET_KEY=%s\n' "$key" | cat - "$ROOT/.env.tmp" > "$ROOT/.env" && rm -f "$ROOT/.env.tmp"
+    note "Created a secret key in .env"
+  fi
+}
+
+env_value() {  # value of a key in .env, without quotes or an inline comment
+  [ -f "$ROOT/.env" ] || return 0
+  grep "^$1=" "$ROOT/.env" | tail -n 1 | cut -d= -f2- | sed -e 's/[[:space:]]#.*$//' -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//"
+}
+
+node_ok() {
+  command -v node >/dev/null || return 1
+  v="$(node -p 'process.versions.node' 2>/dev/null)" || return 1
+  major="${v%%.*}"; rest="${v#*.}"; minor="${rest%%.*}"
+  [ "$major" -gt 20 ] || { [ "$major" -eq 20 ] && [ "$minor" -ge 9 ]; }
+}
+
+frontend_ready() {
+  node_ok || fail "Node.js 20.9 or later is needed for the web interface: https://nodejs.org (choose the LTS version)."
+  cd "$ROOT/frontend" || exit 1
+  if [ ! -d node_modules ] || [ package-lock.json -nt node_modules ]; then
+    say "Installing the web interface's packages (first run takes a minute)"
+    npm ci --no-audit --no-fund || fail "npm ci failed."
+  fi
+}
+
+# ---------------------------------------------------------------- mock: front end only
+
+run_mock() {
+  frontend_ready
+  say "Starting the web interface on its built-in mock API"
+  note "Sign in as dana.whitfield@example.test with password hacms-demo"
+  open_when_ready "$WEB_URL/login"
+  NEXT_PUBLIC_API_MODE=mock exec npm run dev
+}
+
+# ---------------------------------------------------------------- docker: everything in containers
+
+docker_running() { command -v docker >/dev/null && docker info >/dev/null 2>&1; }
+
+run_docker() {
+  docker_running || fail "Docker is not running. Start Docker Desktop and try again, or use: scripts/start.sh native"
+  ensure_env
+  cd "$ROOT" || exit 1
+  say "Building and starting PostgreSQL, the API and the web interface in Docker"
+  note "The first build downloads images and packages and takes a few minutes."
+  open_when_ready "$WEB_URL/login"
+  docker compose up --build
+}
+
+# ---------------------------------------------------------------- native: local PostgreSQL and Python
+
+find_python() {
+  for py in python3.13 python3.12 python3.11 python3; do
+    if command -v "$py" >/dev/null && "$py" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null; then
+      echo "$py"; return 0
+    fi
+  done
+  return 1
+}
+
+postgres_up() { pg_isready -q -h localhost -p 5432 2>/dev/null; }
+
+start_postgres() {
+  postgres_up && return 0
+  command -v pg_isready >/dev/null || return 1
+  note "Starting PostgreSQL"
+  if command -v brew >/dev/null; then
+    for f in postgresql@17 postgresql@16 postgresql@15 postgresql; do
+      if brew list --formula "$f" >/dev/null 2>&1; then brew services start "$f" >/dev/null 2>&1; break; fi
+    done
+  fi
+  if [ -d /Applications/Postgres.app ]; then open -a Postgres >/dev/null 2>&1; fi
+  for _ in $(seq 1 30); do postgres_up && return 0; sleep 1; done
+  return 1
+}
+
+run_native() {
+  PY="$(find_python)" || fail "Python 3.11 or later is needed: https://www.python.org/downloads/ (or: brew install python@3.12)."
+  start_postgres || fail "PostgreSQL 15 or later is needed and must be running on port 5432.
+  Easiest on a Mac: install Postgres.app (https://postgresapp.com), open it once and press Initialize,
+  or run: brew install postgresql@16 && brew services start postgresql@16
+  Docker Desktop also works: scripts/start.sh docker"
+  ensure_env
+
+  # The database in DATABASE_URL; if it is not there yet, create the hacms role and database with
+  # the local superuser (Postgres.app and Homebrew let the Mac's own user do this). -w: never prompt.
+  DB_URL="$(env_value DATABASE_URL)"
+  DB_URL="${DB_URL:-postgresql://hacms:hacms@localhost:5432/hacms}"
+  if ! psql -w "$DB_URL" -qtAc 'SELECT 1' >/dev/null 2>&1; then
+    note "Creating the hacms role and database"
+    psql -w -h localhost -d postgres -qc "CREATE ROLE hacms LOGIN PASSWORD 'hacms'" >/dev/null 2>&1 || true
+    createdb -w -h localhost -O hacms hacms >/dev/null 2>&1 || true
+    psql -w "$DB_URL" -qtAc 'SELECT 1' >/dev/null 2>&1 || fail "Cannot connect to $DB_URL.
+  Create the role and database yourself, for example in Postgres.app's psql:
+    CREATE ROLE hacms LOGIN PASSWORD 'hacms'; CREATE DATABASE hacms OWNER hacms;
+  or put a DATABASE_URL that works into .env."
+  fi
+
+  cd "$ROOT/backend" || exit 1
+  if [ ! -x .venv/bin/python ]; then
+    say "Creating the API's Python environment"
+    "$PY" -m venv .venv || fail "Could not create a virtual environment with $PY."
+  fi
+  if [ ! -f .venv/.installed ] || [ requirements.txt -nt .venv/.installed ]; then
+    say "Installing the API's packages"
+    .venv/bin/python -m pip install -q --upgrade pip && .venv/bin/python -m pip install -q -r requirements.txt \
+      && touch .venv/.installed || fail "pip install failed."
+  fi
+
+  say "Preparing the database (migrations, and synthetic data if there is none for today)"
+  .venv/bin/python -m app.cli setup --if-stale || fail "Database setup failed. Is PostgreSQL running, and is DATABASE_URL in .env right?"
+
+  if curl -fsS -o /dev/null "$API_URL/health" 2>/dev/null; then
+    fail "Something is already using port 8000. Stop it (or the earlier HACMS window) and try again."
+  fi
+  say "Starting the API on $API_URL (documentation at $API_URL/docs)"
+  .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 > "$ROOT/backend/api.log" 2>&1 &
+  API_PID=$!
+  trap 'kill $API_PID 2>/dev/null' EXIT INT TERM
+  for _ in $(seq 1 40); do curl -fsS -o /dev/null "$API_URL/health" 2>/dev/null && break; sleep 0.5; done
+  curl -fsS -o /dev/null "$API_URL/health" 2>/dev/null || fail "The API did not start. See backend/api.log."
+
+  frontend_ready
+  say "Starting the web interface on $WEB_URL"
+  note "Sign in as dana.whitfield@example.test with password hacms-demo (the sign-in page lists every demo account)"
+  open_when_ready "$WEB_URL/login"
+  NEXT_PUBLIC_API_MODE=live NEXT_PUBLIC_API_BASE_URL="$API_URL" npm run dev
+}
+
+# ---------------------------------------------------------------- choose
+
+case "$MODE" in
+  mock) run_mock ;;
+  docker) run_docker ;;
+  native) run_native ;;
+  auto)
+    if docker_running; then run_docker
+    elif find_python >/dev/null && { postgres_up || command -v pg_isready >/dev/null; }; then run_native
+    else
+      say "The full system needs either Docker Desktop, or PostgreSQL 15+ with Python 3.11+."
+      note "Install one of them (see README.md, 'Running it'), or try the web interface on its mock API now:"
+      note "  scripts/start.sh mock"
+      exit 1
+    fi ;;
+  *) fail "Unknown mode '$MODE'. Use: auto, docker, native or mock." ;;
+esac

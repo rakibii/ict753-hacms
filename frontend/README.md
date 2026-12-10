@@ -4,9 +4,13 @@ The web interface for HACMS: all 28 screens from the UI/UX canvas
 ([docs/design/ui-ux](../docs/design/ui-ux/README.md)), built with React (Next.js 16), TypeScript and Chart.js,
 as set out in the Assessment 2 proposal.
 
-Until the FastAPI service implements every route, the interface runs against a **mock API that lives in the
-browser**. The mock answers the same routes, with the same status codes (201, 401, 403, 404, 409, 422), that the
-screen inventory lists, so switching to the real API is a configuration change, not a rewrite.
+It runs in two modes. **Live** (`NEXT_PUBLIC_API_MODE=live`) sends every request to the FastAPI service in
+[backend/](../backend/README.md), on PostgreSQL. **Mock** (the default when you run this folder on its own) answers
+the same routes, with the same status codes (201, 401, 403, 404, 409, 422), from an API that lives in the browser,
+so the interface can be shown with nothing but Node.js installed. Both modes generate the same synthetic data from
+the same seed, so for the same day they show the same appointments and figures.
+
+To run the whole system, use `scripts/start.sh` or `docker compose up` in the repository root.
 
 > **Synthetic data only.** Every patient reference, name and number is generated. Nothing is sent anywhere.
 
@@ -115,34 +119,42 @@ request is checked by the API, and a refused request opens Access denied and is 
   the two-tab 409 genuine rather than simulated.
 - **Exclusion constraint.** `findOverlap` in `domain.ts` mirrors `appointment_no_double_booking` in
   `database/migrations/001_initial_schema.sql`: booked, arrived and attended appointments block a provider's time.
-- **RBAC.** `rbac.ts` mirrors `backend/app/rbac.py`, plus the three permissions the Users and roles design shows
-  (`service:manage`, `masterdata:manage`, `settings:manage`).
+- **RBAC.** `rbac.ts` mirrors `backend/app/rbac.py`, including the three permissions the Users and roles design
+  added (`service:manage`, `masterdata:manage`, `settings:manage`).
 - **Synthetic data.** `seed.ts` builds two weeks back and six weeks ahead around today for 13 providers at three
   clinics; `history.ts` builds 12 months of history for analytics. Both use the fixed seed `20261026` from
   `database/seed/generate_seed.py`, so everyone sees the same data on the same day. The data resets each day.
 - **KPIs.** `kpi.ts` defines each KPI once, matching `002_kpi_views.sql`; `scenario.ts` is the what-if model,
   with its assumptions written out at the top of the file.
 
-`tests/mock-api.test.ts` checks the business rules against the acceptance scenarios. The FastAPI service should
-pass the same checks.
+`tests/mock-api.test.ts` checks the business rules against the acceptance scenarios; `backend/tests` checks the
+FastAPI service against the same scenarios.
 
-## Moving to the real API
+## Live mode: the real API
 
-Set `NEXT_PUBLIC_API_MODE=live`. The client (`src/lib/api/client.ts`) sends a bearer token and turns 401 into
-*Sign in* and 403 into *Access denied*. The routes the interface calls are those in
-[screen-inventory.md](../docs/design/ui-ux/screen-inventory.md). Points for the back end to settle:
+`scripts/start.sh` in the repository root starts the API and this interface in live mode. To do it by hand, run the
+API (see [backend/README.md](../backend/README.md)), then:
 
-| Topic | Interface expects | Repository today |
-|---|---|---|
-| Sign-in | `POST /auth/login` with email and password, returning `{ token, user }` | `POST /auth/demo-token` with a user ID |
-| Appointment status | `arrived` between booked and attended (check-in) | Enum has no `arrived` |
-| Reminder status | `queued`, `sent`, `failed`, `skipped`, `withdrawn` | `queued`, `sent`, `failed` |
-| Permissions | adds `service:manage`, `masterdata:manage`, `settings:manage` | not in `rbac.py` |
-| Cancellation rate | (cancelled + late-cancelled) ÷ all scheduled, as on the Policy settings screen | `v_booking_profile` uses late-cancelled ÷ eligible |
-| Error bodies | `{ "detail": "..." }`, optionally `field` for the form field to mark | FastAPI default |
+```bash
+NEXT_PUBLIC_API_MODE=live NEXT_PUBLIC_API_BASE_URL=http://localhost:8000 npm run dev
+```
 
-The data-model additions in the screen inventory (follow-ups, leave, policy settings, scenario runs and so on)
-are what the mock stores; their shapes are in `src/lib/types.ts`.
+In live mode the client (`src/lib/api/client.ts`) sends a bearer token, turns 401 into *Sign in* and 403 into
+*Access denied*, and takes the time from the API's `/health`, so "today" is the day the server's rules use. Screens
+that follow live data refresh when another tab in the browser changes something, when they come back into view, and
+every 20 seconds. The demonstration accounts and the *Demo tools* menu come from the API while its demo tools are on
+(`HACMS_DEMO_TOOLS`).
+
+The open points this README listed before the API existed are settled in the API:
+
+| Topic | Settled as |
+|---|---|
+| Sign-in | `POST /auth/login` with email and password returns `{ token, user }`; server-side sessions with an idle limit |
+| Appointment status | `arrived` (checked in) added by migration 003; it holds the provider's time like booked and attended |
+| Reminder status | `queued`, `sent`, `failed`, `skipped`, `withdrawn`, with a simulated dispatcher and retries |
+| Permissions | `service:manage`, `masterdata:manage`, `settings:manage` added to `backend/app/rbac.py` |
+| Cancellation rate | (cancelled + late-cancelled) ÷ all scheduled, in the API and in the SQL views |
+| Error bodies | `{ "detail": "..." }`, with `field` for the form field to mark |
 
 ## Accessibility
 
