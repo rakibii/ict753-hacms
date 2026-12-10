@@ -2,6 +2,7 @@
 # HACMS launcher for macOS and Linux.
 #
 #   scripts/start.sh            the whole system: Docker if it is running, otherwise a local PostgreSQL
+#                               (with Homebrew, it offers to install PostgreSQL, Python and Node if missing)
 #   scripts/start.sh docker     PostgreSQL, API and web interface in Docker (Docker Desktop)
 #   scripts/start.sh native     local PostgreSQL 15+ (Postgres.app or Homebrew), Python 3.11+, Node 20.9+
 #   scripts/start.sh mock       only the web interface, on its built-in mock API (needs Node only)
@@ -20,14 +21,32 @@ note() { printf '  %s\n' "$*"; }
 fail() { printf '\n\033[31m%s\033[0m\n' "$*" >&2; exit 1; }
 
 # Tools installed by Homebrew, Postgres.app or nvm are often not on the PATH of a double-clicked script.
-for d in /opt/homebrew/bin /usr/local/bin /Applications/Postgres.app/Contents/Versions/latest/bin \
-         /opt/homebrew/opt/postgresql@17/bin /opt/homebrew/opt/postgresql@16/bin /opt/homebrew/opt/postgresql@15/bin \
-         /usr/local/opt/postgresql@17/bin /usr/local/opt/postgresql@16/bin /usr/local/opt/postgresql@15/bin \
-         /Applications/Docker.app/Contents/Resources/bin; do
-  [ -d "$d" ] && PATH="$d:$PATH"
-done
+add_paths() {
+  for prefix in /opt/homebrew /usr/local "$HOME/.homebrew" "$HOME/homebrew"; do
+    for d in "$prefix/bin" "$prefix/opt/postgresql@17/bin" "$prefix/opt/postgresql@16/bin" "$prefix/opt/postgresql@15/bin"; do
+      case ":$PATH:" in *":$d:"*) ;; *) [ -d "$d" ] && PATH="$d:$PATH" ;; esac
+    done
+  done
+  for d in /Applications/Postgres.app/Contents/Versions/latest/bin /Applications/Docker.app/Contents/Resources/bin "$HOME/.local/bin"; do
+    case ":$PATH:" in *":$d:"*) ;; *) [ -d "$d" ] && PATH="$d:$PATH" ;; esac
+  done
+  export PATH
+}
+add_paths
 if [ -s "$HOME/.nvm/nvm.sh" ]; then . "$HOME/.nvm/nvm.sh" >/dev/null 2>&1; fi
-export PATH
+
+ask() {  # ask a yes/no question in the terminal; no answer means no
+  printf '\n%s [y/N] ' "$1"
+  read -r answer || return 1
+  [ "$answer" = "y" ] || [ "$answer" = "Y" ] || [ "$answer" = "yes" ]
+}
+
+brew_install() {  # brew_install <formula> <why>: offer to install with Homebrew, if Homebrew is there
+  command -v brew >/dev/null || return 1
+  ask "$2 Install it now with Homebrew (brew install $1)?" || return 1
+  brew install "$1" || return 1
+  add_paths
+}
 
 open_when_ready() {  # $1 = URL to wait for, then open in the browser
   ( for _ in $(seq 1 180); do
@@ -62,6 +81,8 @@ node_ok() {
 }
 
 frontend_ready() {
+  node_ok || brew_install node "Node.js 20.9 or later is needed for the web interface." \
+    || fail "Node.js 20.9 or later is needed for the web interface: https://nodejs.org (choose the LTS version)."
   node_ok || fail "Node.js 20.9 or later is needed for the web interface: https://nodejs.org (choose the LTS version)."
   cd "$ROOT/frontend" || exit 1
   if [ ! -d node_modules ] || [ package-lock.json -nt node_modules ]; then
@@ -109,6 +130,9 @@ postgres_up() { pg_isready -q -h localhost -p 5432 2>/dev/null; }
 
 start_postgres() {
   postgres_up && return 0
+  if ! command -v pg_isready >/dev/null && ! [ -d /Applications/Postgres.app ]; then
+    brew_install postgresql@16 "PostgreSQL is not installed." || return 1
+  fi
   command -v pg_isready >/dev/null || return 1
   note "Starting PostgreSQL"
   if command -v brew >/dev/null; then
@@ -122,7 +146,8 @@ start_postgres() {
 }
 
 run_native() {
-  PY="$(find_python)" || fail "Python 3.11 or later is needed: https://www.python.org/downloads/ (or: brew install python@3.12)."
+  PY="$(find_python)" || { brew_install python@3.12 "Python 3.11 or later is needed for the API." && PY="$(find_python)"; } \
+    || fail "Python 3.11 or later is needed: https://www.python.org/downloads/ (or: brew install python@3.12)."
   start_postgres || fail "PostgreSQL 15 or later is needed and must be running on port 5432.
   Easiest on a Mac: install Postgres.app (https://postgresapp.com), open it once and press Initialize,
   or run: brew install postgresql@16 && brew services start postgresql@16
@@ -181,13 +206,6 @@ case "$MODE" in
   docker) run_docker ;;
   native) run_native ;;
   auto)
-    if docker_running; then run_docker
-    elif find_python >/dev/null && { postgres_up || command -v pg_isready >/dev/null; }; then run_native
-    else
-      say "The full system needs either Docker Desktop, or PostgreSQL 15+ with Python 3.11+."
-      note "Install one of them (see README.md, 'Running it'), or try the web interface on its mock API now:"
-      note "  scripts/start.sh mock"
-      exit 1
-    fi ;;
+    if docker_running; then run_docker; else run_native; fi ;;
   *) fail "Unknown mode '$MODE'. Use: auto, docker, native or mock." ;;
 esac
