@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { LoginResult, Role, SessionUser } from "./types";
-import { api, clearSession, saveSession, storedUser } from "./api/client";
+import { api, clearSession, saveSession, storedUser, syncWithServer } from "./api/client";
 
 interface SessionValue {
   user: SessionUser | null;
@@ -19,8 +19,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    setUser(storedUser());
-    setReady(true);
+    let active = true;
+    // With the real API, take its clock first, so "today" matches the server's rules.
+    syncWithServer().finally(() => {
+      if (!active) return;
+      setUser(storedUser());
+      setReady(true);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const signIn = useCallback(async (email: string, password: string, remember: boolean) => {

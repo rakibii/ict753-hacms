@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { API_MODE, api, onAuthProblem } from "@/lib/api/client";
+import { API_MODE, api, getServerInfo, onAuthProblem } from "@/lib/api/client";
 import { ROLE_LABEL } from "@/lib/format";
 import { takeFlash } from "@/lib/flash";
 import { NAV, activeHref } from "@/lib/nav";
@@ -43,8 +43,11 @@ function DemoTools({ canTryDenied }: { canTryDenied: boolean }) {
   };
   const reset = async () => {
     setBusy(true);
-    await api.post("/demo/reset");
-    window.location.reload();
+    try {
+      await api.post("/demo/reset");
+    } finally {
+      window.location.reload();
+    }
   };
   const tryDenied = async () => {
     setBusy(true);
@@ -65,7 +68,7 @@ function DemoTools({ canTryDenied }: { canTryDenied: boolean }) {
       </button>
       {open ? (
         <div className="demo-menu" style={{ width: "100%" }}>
-          <p>Mock API only</p>
+          <p>{API_MODE === "mock" ? "Mock API only" : "Demonstration tools"}</p>
           <button type="button" onClick={toggleRace} className={race ? "on" : ""} aria-pressed={race}>
             {race ? "✓ Next booking loses a race (409)" : "Next booking loses a race (409)"}
           </button>
@@ -75,7 +78,7 @@ function DemoTools({ canTryDenied }: { canTryDenied: boolean }) {
             </button>
           ) : null}
           <button type="button" onClick={reset} disabled={busy}>
-            Reset demo data
+            {busy ? "Working…" : "Reset demo data"}
           </button>
         </div>
       ) : null}
@@ -162,7 +165,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                 >
                   Sign out
                 </button>
-                {API_MODE === "mock" ? <DemoTools key={pathname} canTryDenied={user.role === "reception" || user.role === "clinic_manager"} /> : null}
+                {API_MODE === "mock" || getServerInfo().demoTools ? (
+                  <DemoTools key={pathname} canTryDenied={user.role === "reception" || user.role === "clinic_manager"} />
+                ) : null}
               </div>
             </div>
           </div>

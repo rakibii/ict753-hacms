@@ -6,10 +6,29 @@ import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { Brand } from "@/components/AppShell";
 import { IconClock } from "@/components/icons";
 import { Callout } from "@/components/ui";
-import { API_MODE, ApiError } from "@/lib/api/client";
+import { API_MODE, ApiError, api } from "@/lib/api/client";
 import { ROLE_LABEL } from "@/lib/format";
 import { DEMO_ACCOUNTS, DEMO_PASSWORD } from "@/lib/mock/reference";
 import { homeFor, useSession } from "@/lib/session";
+import type { Role } from "@/lib/types";
+
+interface DemoAccounts {
+  password: string;
+  accounts: { email: string; name: string; role: Role; clinic: string }[];
+}
+
+/** The demonstration accounts: built in for the mock API, asked of the real API (only while its demo tools are on). */
+function useDemoAccounts(): DemoAccounts | null {
+  const [live, setLive] = useState<DemoAccounts | null>(null);
+  useEffect(() => {
+    if (API_MODE !== "live") return;
+    api
+      .get<DemoAccounts>("/auth/demo-accounts")
+      .then(setLive)
+      .catch(() => setLive(null));
+  }, []);
+  return API_MODE === "mock" ? { password: DEMO_PASSWORD, accounts: DEMO_ACCOUNTS } : live;
+}
 
 function SignInForm() {
   const { signIn, user, ready } = useSession();
@@ -22,6 +41,7 @@ function SignInForm() {
   const [pending, setPending] = useState(false);
   const expired = params.get("reason") === "expired";
   const next = params.get("next");
+  const demo = useDemoAccounts();
 
   useEffect(() => {
     if (ready && user && !expired) router.replace(next && next.startsWith("/") ? next : homeFor(user.role));
@@ -93,17 +113,17 @@ function SignInForm() {
       </button>
       <p className="signin-note">Your role decides what you can see and change. Every request is checked on the server, not only in this interface.</p>
 
-      {API_MODE === "mock" ? (
+      {demo ? (
         <details className="demo-accounts">
-          <summary>Demonstration accounts (mock API)</summary>
+          <summary>Demonstration accounts{API_MODE === "mock" ? " (mock API)" : ""}</summary>
           <ul>
-            {DEMO_ACCOUNTS.map((a) => (
+            {demo.accounts.map((a) => (
               <li key={a.email}>
                 <button
                   type="button"
                   onClick={() => {
                     setEmail(a.email);
-                    setPassword(DEMO_PASSWORD);
+                    setPassword(demo.password);
                     setError(null);
                   }}
                 >
@@ -120,7 +140,7 @@ function SignInForm() {
             ))}
           </ul>
           <p className="muted" style={{ fontSize: 12, margin: "0 16px 14px" }}>
-            Every demonstration account uses the password <span className="mono">{DEMO_PASSWORD}</span>.
+            Every demonstration account uses the password <span className="mono">{demo.password}</span>.
           </p>
         </details>
       ) : null}

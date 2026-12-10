@@ -6,6 +6,7 @@
  * same requests to the FastAPI service with a bearer token.
  */
 import type { SessionUser } from "../types";
+import { setNow } from "../time";
 
 export const API_MODE: "mock" | "live" = process.env.NEXT_PUBLIC_API_MODE === "live" ? "live" : "mock";
 const BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000").replace(/\/$/, "");
@@ -100,6 +101,66 @@ export function onAuthProblem(fn: AuthListener): () => void {
   };
 }
 
+/* ------------------------------------------------------------------ live API: clock and changes */
+
+export interface ServerInfo {
+  /** The API's demonstration tools are switched on. */
+  demoTools: boolean;
+  /** The day the synthetic data was generated for. */
+  seededFor: string | null;
+}
+
+let serverInfo: ServerInfo = { demoTools: false, seededFor: null };
+
+export function getServerInfo(): ServerInfo {
+  return serverInfo;
+}
+
+/**
+ * Live mode: take the time from the API, so "today" in the interface is the day the
+ * server's rules use (the server's clock may be pinned for a demonstration).
+ */
+export async function syncWithServer(): Promise<ServerInfo> {
+  if (API_MODE !== "live" || typeof window === "undefined") return serverInfo;
+  try {
+    const sent = Date.now();
+    const res = await fetch(`${BASE_URL}/health`, { headers: { Accept: "application/json" } });
+    const body = (await res.json()) as { now?: string; demoTools?: boolean; seededFor?: string | null };
+    const received = Date.now();
+    if (body.now) setNow(new Date(new Date(body.now).getTime() + (received - sent) / 2));
+    serverInfo = { demoTools: Boolean(body.demoTools), seededFor: body.seededFor ?? null };
+  } catch {
+    // the API is unreachable; requests will say so where it matters
+  }
+  return serverInfo;
+}
+
+const CHANGE_CHANNEL = "hacms-live";
+const changeListeners = new Set<() => void>();
+let changeChannel: BroadcastChannel | null = null;
+
+function channel(): BroadcastChannel | null {
+  if (!changeChannel && typeof window !== "undefined" && typeof BroadcastChannel !== "undefined") {
+    changeChannel = new BroadcastChannel(CHANGE_CHANNEL);
+    changeChannel.onmessage = () => changeListeners.forEach((fn) => fn());
+  }
+  return changeChannel;
+}
+
+/** Live mode: run fn when this tab or another one changes data through the API. */
+export function onDataChange(fn: () => void): () => void {
+  channel();
+  changeListeners.add(fn);
+  return () => {
+    changeListeners.delete(fn);
+  };
+}
+
+function announceChange(): void {
+  channel()?.postMessage("changed");
+  changeListeners.forEach((fn) => fn());
+}
+
 /* ------------------------------------------------------------------ requests */
 
 interface RawResponse {
@@ -148,6 +209,7 @@ export async function request<T>(method: string, path: string, body?: unknown, o
     if (res.status === 403 && !options.quiet403) authListeners.forEach((fn) => fn(403, err));
     throw err;
   }
+  if (API_MODE === "live" && method !== "GET") announceChange();
   return (res.text ?? res.body) as T;
 }
 

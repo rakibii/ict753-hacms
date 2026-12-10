@@ -108,7 +108,7 @@ function login(req: MockRequest): MockResponse {
   commitDb(db);
 
   const session: MockSession = { token: newToken(), userId: user.id, createdAt: nowIso, lastSeenAt: nowIso };
-  saveSessions([...loadSessions().filter((s) => new Date(s.lastSeenAt).getTime() > Date.now() - 24 * 60 * MINUTE), session]);
+  saveSessions([...loadSessions().filter((s) => new Date(s.lastSeenAt).getTime() > now().getTime() - 24 * 60 * MINUTE), session]);
   const result: LoginResult = { token: session.token, user: sessionUser(db, user) };
   return { status: 200, body: result };
 }
