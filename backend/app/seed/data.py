@@ -6,6 +6,8 @@ interface shows the same clinics and people whichever API it talks to.
 from __future__ import annotations
 
 DEMO_PASSWORD = "hacms-demo"
+# Written to app_meta, so a database filled by another build of HACMS is refreshed at the next start.
+GENERATOR = "app.seed.generate v1, 70% milestone build"
 SEEDED_PATIENTS = 1244
 DURATIONS_FROM = "2026-01-01"
 TIMEZONE = "Australia/Sydney"

@@ -13,7 +13,6 @@ from typing import Any, Iterable
 from sqlalchemy import Connection, text
 
 from .. import cache, clock
-from ..scenario import baseline_stats, run_model
 from ..security import hash_password
 from . import data
 from .generate import Dataset, build
@@ -30,14 +29,6 @@ SEQUENCES = [
     ("app_user", "user_id"), ("appointment", "appointment_id"), ("scenario_run", "scenario_id"),
     ("provider_leave", "leave_id"),
 ]
-
-SCENARIO_RUNS = [  # (number, days ago, time, change from baseline), as on the Saved scenarios design
-    (9, 9, "09:12", {"reviewMinutes": 15}),
-    (10, 6, "16:40", {"overbooking": True}),
-    (11, 3, "10:15", {"reminderCoverage": 0.8}),
-    (12, 1, "14:02", {"reminderCoverage": 0.95, "reviewMinutes": 15, "walkInSlots": 3}),
-]
-
 
 def _copy(cur: Any, table: str, columns: list[str], items: Iterable[tuple]) -> int:
     n = 0
@@ -108,29 +99,11 @@ def reseed(conn: Connection, now: datetime | None = None) -> dict[str, Any]:
                 "reminderHours": 48, "reminderRetry": "once_1h", "idleSignOutMinutes": 30,
                 "lockAfterFailedSignIns": 5}.items()))
 
-    # Saved scenario runs, computed from the data just loaded (Marcus Lenihan ran them).
-    cache.clear()
-    walk_ins = [c["walk_in_slots"] for c in data.CLINICS]
-    clinics = [c["id"] for c in data.CLINICS]
-    stats = baseline_stats(conn, ds.anchor, walk_ins, clinics, tz)
-    for number, days_ago, hm_text, change in SCENARIO_RUNS:
-        assumptions = {**stats.assumptions, **change}
-        conn.execute(text("""
-            INSERT INTO scenario_run (scenario_id, created_at, created_by, assumptions, baseline_assumptions, baseline,
-                                      result, baseline_period, data_source)
-            VALUES (:id, :at, 2, CAST(:assumptions AS jsonb), CAST(:base AS jsonb), CAST(:baseline AS jsonb),
-                    CAST(:result AS jsonb), :period, 'Synthetic, fixed random seed')"""), {
-            "id": number, "at": clock.at(clock.add_days(ds.anchor, -days_ago), hm_text, tz),
-            "assumptions": json.dumps(assumptions), "base": json.dumps(stats.assumptions),
-            "baseline": json.dumps(stats.metrics), "result": json.dumps(run_model(stats, assumptions)),
-            "period": stats.period_label})
-    counts["scenario_run"] = len(SCENARIO_RUNS)
-
     for table, column in SEQUENCES:
         conn.execute(text(f"SELECT setval(pg_get_serial_sequence('{table}', '{column}'), "
                           f"GREATEST((SELECT COALESCE(MAX({column}), 0) FROM {table}), 1))"))
     meta = {"seededFor": ds.anchor, "seededAt": clock.iso(now), "raceNextBooking": False,
-            "seed": "20261026", "generator": "app.seed.generate v1"}
+            "seed": "20261026", "generator": data.GENERATOR}
     for key, value in meta.items():
         conn.execute(text("INSERT INTO app_meta (key, value) VALUES (:key, CAST(:value AS jsonb))"),
                      {"key": key, "value": json.dumps(value)})

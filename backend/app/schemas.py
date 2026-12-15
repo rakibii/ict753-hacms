@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any, Literal, Optional, Union
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 
 Role = Literal["reception", "clinic_manager", "provider", "administrator"]
 AppointmentStatus = Literal["booked", "arrived", "attended", "cancelled", "late_cancelled", "no_show"]
@@ -19,8 +19,7 @@ SlotReason = Literal["taken", "roster", "past", "leave", "reserved", "window"]
 
 
 class Model(BaseModel):
-    # populate_by_name: "from" is a Python keyword, so those fields are from_ with an alias.
-    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+    model_config = ConfigDict(extra="ignore")
 
 
 # ---------------------------------------------------------------- reference data
@@ -304,37 +303,6 @@ class AttendanceView(Model):
     recorded: list[AppointmentView]
 
 
-class ReminderStats(Model):
-    queued: int
-    sent: int
-    failed: int
-    coverage: float
-
-
-class ReminderRow(Model):
-    id: int
-    patientCode: str
-    appointmentId: int
-    channel: Channel
-    sendAt: str
-    appointmentAt: str
-    status: ReminderStatus
-
-
-class RemindersView(Model):
-    date: str
-    stats: ReminderStats
-    rows: list[ReminderRow]
-
-
-class RequeueIn(Model):
-    clinic: Optional[Any] = None
-
-
-class Requeued(Model):
-    requeued: int
-
-
 class CalendarBlock(Model):
     id: int
     day: str
@@ -513,122 +481,6 @@ class LeaveApplied(Model):
     applied: int
 
 
-class KpiValues(Model):
-    eligible: int
-    scheduled: int
-    noShowRate: float
-    utilisation: float
-    unusedHours: float
-    cancellationRate: float
-    medianLeadDays: float
-    averageDelayMinutes: float
-
-
-class ClinicKpi(Model):
-    clinicId: int
-    name: str
-    shortName: str
-    kpi: KpiValues
-
-
-class WeekdayRate(Model):
-    weekday: str
-    rate: float
-    eligible: int
-
-
-class MonthRates(Model):
-    month: str
-    label: str
-    rates: dict[int, Optional[float]]
-
-
-class KpiResponse(Model):
-    periodLabel: str
-    from_: str = Field(alias="from")
-    to: str
-    clinics: list[int]
-    service: str
-    totals: KpiValues
-    perClinic: list[ClinicKpi]
-    byWeekday: list[WeekdayRate]
-    byMonth: list[MonthRates]
-
-
-class KpiTotals(KpiValues):
-    appointments: int
-
-
-class ProviderKpi(Model):
-    providerId: int
-    code: str
-    appointments: int
-    noShowRate: float
-    utilisation: float
-    unusedHours: float
-
-
-class LeadBand(Model):
-    band: str
-    share: float
-    rate: float
-    eligible: int
-
-
-class BreakdownResponse(Model):
-    periodLabel: str
-    from_: str = Field(alias="from")
-    to: str
-    clinicId: int
-    clinicName: str
-    service: str
-    totals: KpiTotals
-    byProvider: list[ProviderKpi]
-    byLead: list[LeadBand]
-
-
-class ScenarioAssumptions(Model):
-    reminderCoverage: float
-    reviewMinutes: int
-    walkInSlots: int
-    overbooking: bool
-
-
-class ScenarioMetrics(Model):
-    noShowRate: float
-    utilisation: float
-    unusedHours: float
-    unservedRequests: float
-    meanWaitMinutes: float
-
-
-class ScenarioBaseline(Model):
-    assumptions: ScenarioAssumptions
-    metrics: ScenarioMetrics
-    periodLabel: str
-
-
-class ScenarioIn(Model):
-    reminderCoverage: Optional[Any] = None
-    reviewMinutes: Optional[Any] = None
-    walkInSlots: Optional[Any] = None
-    overbooking: Optional[Any] = None
-
-
-class ScenarioRun(Model):
-    id: int
-    number: int
-    createdAt: str
-    createdBy: int
-    createdByName: Optional[str] = None
-    assumptions: ScenarioAssumptions
-    baselineAssumptions: ScenarioAssumptions
-    baseline: ScenarioMetrics
-    result: ScenarioMetrics
-    baselinePeriod: str
-    data: str
-
-
 # ---------------------------------------------------------------- administration
 
 class UserView(Model):
@@ -648,52 +500,10 @@ class UserView(Model):
     providerCode: Optional[str] = None
 
 
-class UserIn(Model):
-    name: Optional[str] = None
-    email: Optional[str] = None
-    role: Optional[str] = None
-    clinicId: Optional[Any] = None
-    providerId: Optional[Any] = None
-
-
-class UserCreated(Model):
-    user: UserView
-    oneTimePassword: str
-
-
-class OneTimePassword(Model):
-    oneTimePassword: str
-
-
 class PermissionRow(Model):
     permission: str
     label: str
     roles: list[Role]
-
-
-class NewClinicIn(Model):
-    name: Optional[str] = None
-    opens: Optional[str] = None
-    closes: Optional[str] = None
-    openDays: Optional[list[Any]] = None
-
-
-class NewProviderIn(Model):
-    clinicId: Optional[Any] = None
-    discipline: Optional[str] = None
-
-
-class SettingsSaved(Model):
-    settings: PolicySettings
-    changed: list[str]
-
-
-class SettingsChange(Model):
-    at: str
-    by: str
-    label: str
-    from_: str = Field(alias="from")
-    to: str
 
 
 class AuditView(Model):

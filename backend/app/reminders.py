@@ -2,8 +2,8 @@
 
 A reminder is queued for the policy's number of hours before the appointment, recorded as
 skipped when the booking is closer than that, and withdrawn when the appointment is
-cancelled. A simulated dispatcher marks due reminders sent or failed, and retries failures
-as the policy allows.
+cancelled. The reminder queue screen, the simulated sending and its retries are not in the
+70% milestone build.
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from typing import Any
 
 from sqlalchemy import Connection, text
 
-from . import clock, policy
+from . import clock
 from .db import row
 
 
@@ -40,40 +40,3 @@ def withdraw(conn: Connection, appointment_id: int, now: datetime) -> None:
     conn.execute(text("""
         UPDATE reminder SET simulated_state = 'withdrawn', changed_at = :now
         WHERE appointment_id = :id AND simulated_state = 'queued'"""), {"id": appointment_id, "now": now})
-
-
-# A fixed share of simulated sends fail, so the queue and the retry rule have something to show.
-FAILURE_PERCENT = 3
-
-
-def process_due(conn: Connection, now: datetime) -> int:
-    """Simulate the send of every due reminder, and retry failures the policy allows.
-
-    The simulated dispatcher is taken to have run on time: a reminder counts as sent (or
-    failed) at its send time, even when this runs later, for example after a restart.
-    """
-    retries = policy.RETRIES.get(policy.load(conn)["reminderRetry"], 0)
-    changed = conn.execute(text("""
-        UPDATE reminder r
-        SET simulated_state = CASE WHEN (r.reminder_id * 7919 + r.attempts * 104729) % 100 < :fail
-                                   THEN 'failed' ELSE 'sent' END,
-            attempts = r.attempts + 1,
-            changed_at = r.send_at
-        FROM appointment a
-        WHERE a.appointment_id = r.appointment_id
-          AND r.simulated_state = 'queued' AND r.send_at <= :now
-          AND a.status IN ('booked', 'arrived')"""), {"now": now, "fail": FAILURE_PERCENT}).rowcount
-    # Retry: a failure is attempted again an hour later, up to the policy's number of retries.
-    changed += conn.execute(text("""
-        UPDATE reminder r
-        SET simulated_state = CASE WHEN (r.reminder_id * 7919 + r.attempts * 104729) % 100 < :fail
-                                   THEN 'failed' ELSE 'sent' END,
-            attempts = r.attempts + 1,
-            changed_at = r.changed_at + interval '1 hour'
-        FROM appointment a
-        WHERE a.appointment_id = r.appointment_id
-          AND r.simulated_state = 'failed' AND r.attempts <= :retries
-          AND r.changed_at + interval '1 hour' <= :now
-          AND a.starts_at > r.changed_at + interval '1 hour'
-          AND a.status IN ('booked', 'arrived')"""), {"now": now, "fail": FAILURE_PERCENT, "retries": retries}).rowcount
-    return changed

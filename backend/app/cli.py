@@ -19,13 +19,17 @@ from .config import get_settings
 from .db import engine, row
 
 
-def seeded_for() -> str | None:
+def _meta(key: str) -> str | None:
     with engine().connect() as conn:
         exists = conn.execute(text("SELECT to_regclass('public.app_meta') IS NOT NULL")).scalar()
         if not exists:
             return None
-        found = row(conn, "SELECT value FROM app_meta WHERE key = 'seededFor'")
+        found = row(conn, "SELECT value FROM app_meta WHERE key = :key", key=key)
         return found["value"] if found else None
+
+
+def seeded_for() -> str | None:
+    return _meta("seededFor")
 
 
 def needs_seed(if_empty: bool, if_stale: bool) -> bool:
@@ -35,8 +39,11 @@ def needs_seed(if_empty: bool, if_stale: bool) -> bool:
     if anchor is None:
         return True
     if if_stale:
-        settings = get_settings()
-        return anchor != clock.day_key(clock.now(), clock.zone(settings.timezone))
+        from .seed.data import GENERATOR
+
+        # Stale: generated on another day, or loaded by another build of HACMS.
+        today = clock.day_key(clock.now(), clock.zone(get_settings().timezone))
+        return anchor != today or _meta("generator") != GENERATOR
     return False
 
 

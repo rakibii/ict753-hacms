@@ -57,7 +57,6 @@ class Settings:
     seed_on_start: bool = False
     reseed_if_stale: bool = False
     migrate_on_start: bool = False
-    reminder_tick_seconds: int = 60
     cors_origins: list[str] = field(default_factory=list)
 
 
@@ -70,15 +69,15 @@ def get_settings() -> Settings:
             "API_SECRET_KEY is not set (or is still 'change-me'); refusing to start. "
             "Set it to a long random value, for example: openssl rand -hex 32")
     origins = os.environ.get("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
+    demo_now = os.environ.get("HACMS_DEMO_NOW")
     return Settings(
         database_url=_database_url(os.environ.get("DATABASE_URL", "postgresql://hacms:hacms@localhost:5432/hacms")),
         secret_key=secret,
         timezone=os.environ.get("HACMS_TIMEZONE", "Australia/Sydney"),
-        demo_now=os.environ.get("HACMS_DEMO_NOW") or None,
+        demo_now=demo_now if demo_now and demo_now != "off" else None,
         demo_tools=_flag("HACMS_DEMO_TOOLS", True),
         seed_on_start=_flag("HACMS_SEED_ON_START", False),
         reseed_if_stale=_flag("HACMS_RESEED_IF_STALE", False),
         migrate_on_start=_flag("HACMS_MIGRATE_ON_START", False),
-        reminder_tick_seconds=int(os.environ.get("HACMS_REMINDER_TICK_SECONDS", "60")),
         cors_origins=[o.strip() for o in origins.split(",") if o.strip()],
     )

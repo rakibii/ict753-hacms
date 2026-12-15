@@ -1,23 +1,21 @@
-"""Reception: patients, follow-ups, the attendance list and the reminder queue (screens 06, 10, 11, 12).
+"""Reception: patients, follow-ups and the attendance list (screens 06, 10, 11).
 
 Patients are fictional references (PT-00042) with no personal or clinical details (NFR-7).
 """
 from __future__ import annotations
 
 import re
-from datetime import timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import text
 
-from .. import clock, kpi, reminders
+from .. import clock
 from ..context import Actor, signed_in, unit
 from ..db import row, rows, scalar
 from ..errors import fail
 from ..schemas import (
-    AttendanceView, CloseIn, FollowUpView, Ok, PatientCreated, PatientDetail, PatientSearch, RemindersView, Requeued,
-    RequeueIn,
+    AttendanceView, CloseIn, FollowUpView, Ok, PatientCreated, PatientDetail, PatientSearch,
 )
 from ..views import add_event, appointment_rows, appointment_views, to_view
 from .common import day_bounds, text_value
@@ -151,66 +149,3 @@ def attendance(clinic: str | None = None, user: Actor = Depends(signed_in)) -> d
                                                   AND status IN ('attended', 'no_show', 'late_cancelled', 'cancelled')""",
                                      order="status_at DESC, appointment_id DESC", limit=30, c=clinic_id, s=start, e=end)
         return {"date": key, "needsOutcome": needs, "recorded": recorded}
-
-
-# ---------------------------------------------------------------- reminders (screen 12)
-
-def _reminder_clinics(ctx, requested) -> tuple[int | None, list[int]]:
-    clinic_id = None if user_is_admin(ctx) and requested in (None, "") else ctx.clinic_for(requested)
-    return clinic_id, (list(ctx.ref.clinics) if clinic_id is None else [clinic_id])
-
-
-def user_is_admin(ctx) -> bool:
-    return ctx.user.role == "administrator"
-
-
-@router.get("/reminders", response_model=RemindersView, summary="The simulated reminder queue around today")
-def list_reminders(clinic: str | None = None, state: str | None = None, user: Actor = Depends(signed_in)) -> dict[str, Any]:
-    with unit(user) as ctx:
-        clinic_id, clinics = _reminder_clinics(ctx, clinic)
-        ctx.require("reminder:read", clinic_id, entity="reminder")
-        reminders.process_due(ctx.conn, ctx.now)
-        tz = ctx.tz
-        today = clock.day_key(ctx.now, tz)
-        where = ["a.clinic_id = ANY(:clinics)", "r.send_at >= :lo", "r.send_at <= :hi"]
-        if state != "skipped":
-            where.append("r.simulated_state <> 'skipped'")
-        if state and state != "all":
-            where.append("r.simulated_state = :state")
-        found = rows(ctx.conn, f"""
-            SELECT r.reminder_id, r.channel, r.send_at, r.simulated_state AS status, a.appointment_id, a.starts_at,
-                   p.display_code
-            FROM reminder r JOIN appointment a ON a.appointment_id = r.appointment_id
-            JOIN patient_ref p ON p.patient_ref_id = a.patient_ref_id
-            WHERE {' AND '.join(where)}
-            ORDER BY r.send_at DESC, r.reminder_id DESC LIMIT 60""",
-            clinics=clinics, lo=ctx.now - timedelta(days=3), hi=ctx.now + timedelta(days=3), state=state)
-        since = clock.local_midnight(clock.add_days(today, -14), tz)
-        stats = row(ctx.conn, """
-            SELECT count(*) FILTER (WHERE r.simulated_state = 'queued') AS queued,
-                   count(*) FILTER (WHERE r.simulated_state = 'sent')   AS sent,
-                   count(*) FILTER (WHERE r.simulated_state = 'failed') AS failed
-            FROM reminder r JOIN appointment a ON a.appointment_id = r.appointment_id
-            WHERE a.clinic_id = ANY(:clinics) AND a.starts_at >= :since""", clinics=clinics, since=since)
-        return {
-            "date": today,
-            "stats": {**stats, "coverage": kpi.reminder_coverage(ctx.conn, clinics, today)},
-            "rows": [{"id": r["reminder_id"], "patientCode": r["display_code"], "appointmentId": r["appointment_id"],
-                      "channel": r["channel"], "sendAt": clock.iso(r["send_at"]), "appointmentAt": clock.iso(r["starts_at"]),
-                      "status": r["status"]} for r in found],
-        }
-
-
-@router.post("/reminders/requeue", response_model=Requeued, summary="Queue failed reminders again, an hour from now")
-def requeue_failed(body: RequeueIn, user: Actor = Depends(signed_in)) -> dict[str, Any]:
-    with unit(user, writes=True) as ctx:
-        clinic_id, clinics = _reminder_clinics(ctx, body.clinic)
-        ctx.require("reminder:manage", clinic_id, entity="reminder")
-        count = ctx.conn.execute(text("""
-            UPDATE reminder r SET simulated_state = 'queued', send_at = :next, attempts = r.attempts + 1, changed_at = :now
-            FROM appointment a
-            WHERE a.appointment_id = r.appointment_id AND r.simulated_state = 'failed' AND a.clinic_id = ANY(:clinics)
-              AND a.status = 'booked' AND a.starts_at - :now >= interval '2 hours'"""),
-            {"next": ctx.now + timedelta(hours=1), "now": ctx.now, "clinics": clinics}).rowcount
-        ctx.audit("reminder:requeue", "reminder", None, "allowed", clinic_id, {"count": count})
-        return {"requeued": count}

@@ -50,11 +50,3 @@ def new_token() -> str:
 def token_digest(token: str) -> str:
     key = get_settings().secret_key.encode("utf-8")
     return hmac.new(key, token.encode("utf-8"), hashlib.sha256).hexdigest()
-
-
-_WORDS = ["harbour", "wattle", "ember", "lagoon", "granite", "saltbush", "kestrel", "banksia", "coral", "ridge"]
-
-
-def one_time_password() -> str:
-    """A readable one-time password, shown once; the user must change it at first sign-in."""
-    return f"{secrets.choice(_WORDS)}-{secrets.choice(_WORDS)}-{secrets.randbelow(9000) + 1000}"

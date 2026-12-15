@@ -44,7 +44,6 @@ ACTIVE_SQL = "('booked', 'arrived', 'attended')"
 @router.get("/dashboard/today", response_model=DashboardToday, summary="Today's appointments and figures for one clinic")
 def dashboard(clinic: str | None = None, user: Actor = Depends(signed_in)) -> dict[str, Any]:
     with unit(user) as ctx:
-        reminders.process_due(ctx.conn, ctx.now)
         clinic_id = ctx.clinic_for(clinic)
         ctx.require("dashboard:read", clinic_id, entity="dashboard", entity_id=clinic_id)
         ref = ctx.ref

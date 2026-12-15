@@ -1,4 +1,4 @@
-"""A small cache for the 12-month calculations (KPIs, the scenario baseline).
+"""A small cache for the 12-month calculations.
 
 Entries are keyed by the data version, which every committed write moves on, and also
 expire after a short time as a safety net (several API processes each keep their own).

@@ -16,7 +16,6 @@ from pathlib import Path
 os.environ.setdefault("API_SECRET_KEY", "test-only-secret-not-used-in-production-32b")
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", "postgresql://hacms:hacms@localhost:5432/hacms_test")
 os.environ["HACMS_DEMO_NOW"] = "2026-12-08T09:12:00"
-os.environ["HACMS_REMINDER_TICK_SECONDS"] = "0"
 os.environ["HACMS_DEMO_TOOLS"] = "true"
 for key in ("HACMS_SEED_ON_START", "HACMS_RESEED_IF_STALE", "HACMS_MIGRATE_ON_START"):
     os.environ.pop(key, None)

@@ -8,7 +8,6 @@ no real patient data, no live integrations, and no message ever reaches a real p
 from __future__ import annotations
 
 import logging
-import threading
 import time
 from contextlib import asynccontextmanager
 from typing import Any
@@ -20,24 +19,14 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import clock, reminders
+from . import clock
 from .config import get_settings
 from .db import dispose, engine, row
 from .errors import ApiError
-from .routers import admin, analytics, auth, demo, desk, manage, people, schedule
+from .routers import admin, auth, demo, desk, manage, people, schedule
 from .schemas import Health
 
 log = logging.getLogger("hacms")
-
-
-def _reminder_ticker(stop: threading.Event, every: int) -> None:
-    """The simulated dispatcher: marks due reminders sent or failed, about once a minute."""
-    while not stop.wait(every):
-        try:
-            with engine().begin() as conn:
-                reminders.process_due(conn, clock.now())
-        except Exception:  # pragma: no cover - keep ticking; the next request retries too
-            log.exception("reminder tick failed")
 
 
 @asynccontextmanager
@@ -54,23 +43,18 @@ async def lifespan(_app: FastAPI):
         counts = seed(if_empty=True, if_stale=settings.reseed_if_stale)
         if counts:
             log.warning("Synthetic data loaded: %s", counts)
-    stop = threading.Event()
-    ticker = None
-    if settings.reminder_tick_seconds > 0:
-        ticker = threading.Thread(target=_reminder_ticker, args=(stop, settings.reminder_tick_seconds), daemon=True)
-        ticker.start()
     yield
-    stop.set()
-    if ticker:
-        ticker.join(timeout=2)
     dispose()
 
 
 app = FastAPI(
     title="HACMS API",
-    version="1.0.0",
+    version="0.7.0",
     description=(
         "Healthcare Appointment and Capacity Management System, ICT753 Industry Project 03.\n\n"
+        "**70% milestone build:** booking, scheduling, attendance, the dashboard, access control and the audit log. "
+        "The reminder queue, management analytics, capacity planning and the admin editing screens are not in this "
+        "build.\n\n"
         "Sign in with `POST /auth/login`, then send the token as `Authorization: Bearer <token>`. "
         "Every request is authorised on the server by role and clinic, and every refusal is audited.\n\n"
         "**Synthetic data only.** No real patient data, no live integrations, no real email or SMS."),
@@ -132,7 +116,7 @@ async def unexpected(_request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse({"detail": "The server could not complete the request."}, status_code=500)
 
 
-for module in (auth, desk, people, schedule, manage, analytics, admin, demo):
+for module in (auth, desk, people, schedule, manage, admin, demo):
     app.include_router(module.router)
 
 

@@ -1,4 +1,7 @@
-"""The six acceptance scenarios of the Project 03 brief, run through the HTTP API against PostgreSQL."""
+"""Acceptance scenarios 1, 2, 3 and 6 of the Project 03 brief, run through the HTTP API against PostgreSQL.
+
+Scenarios 4 (management analytics) and 5 (capacity planning) are not in the 70% milestone build.
+"""
 from __future__ import annotations
 
 import threading
@@ -245,55 +248,16 @@ def test_scenario_3_no_show_updates_dashboard_history_and_follow_ups(client, lat
     assert any(f["appointment"]["id"] == target["id"] for f in dana.get("/follow-ups").json())
 
 
-# ---------------------------------------------------------------- scenario 4: two clinics, one definition
-
-def test_scenario_4_two_clinics_compared_on_the_same_definitions(as_user, database):
-    marcus = as_user(MARCUS)
-    res = marcus.get("/kpis?clinics=1,2&period=12m")
-    assert res.status_code == 200
-    k = res.json()
-    assert [c["clinicId"] for c in k["perClinic"]] == [1, 2]
-    for c in k["perClinic"]:
-        assert 0.1 < c["kpi"]["noShowRate"] < 0.4
-        assert 0.3 < c["kpi"]["utilisation"] < 0.8
-    # The API and the SQL view agree on every clinic-month (one definition, two implementations).
-    with database.connect() as conn:
-        view = {(r["clinic_id"], r["month"].isoformat()[:7]): r for r in conn.execute(text(
-            "SELECT * FROM v_clinic_month_kpi WHERE month >= '2026-06-01' AND month < '2026-12-01'")).mappings()}
-    for month in ("2026-06", "2026-09", "2026-11"):
-        for cid in (1, 2):
-            api = marcus.get(f"/kpis?clinics={cid}&period=12m").json()
-            monthly = next(m for m in api["byMonth"] if m["month"] == month)
-            assert monthly["rates"][str(cid)] == pytest.approx(float(view[(cid, month)]["no_show_rate_pct"]) / 100, abs=5e-5)
-
-
-def test_kpi_export_is_csv(as_user):
-    res = as_user(MARCUS).get("/kpis/export.csv?clinics=1,2")
-    assert res.status_code == 200 and res.headers["content-type"].startswith("text/csv")
-    lines = res.text.splitlines()
-    assert lines[1].startswith("clinic,eligible_appointments,no_show_rate_pct")
-    assert lines[-1].startswith("All selected clinics,")
-
-
-# ---------------------------------------------------------------- scenario 5: a reminder-policy scenario
-
-def test_scenario_5_scenario_is_stored_with_its_assumptions_as_an_estimate(as_user, database):
-    marcus = as_user(MARCUS)
-    baseline = marcus.get("/scenarios/baseline").json()
-    run = marcus.post("/scenarios", {"reminderCoverage": 0.95, "reviewMinutes": 20,
-                                     "walkInSlots": baseline["assumptions"]["walkInSlots"], "overbooking": False})
-    assert run.status_code == 201, run.text
-    r = run.json()
-    assert r["assumptions"]["reminderCoverage"] == 0.95
-    assert r["baselineAssumptions"] == baseline["assumptions"]
-    assert r["result"]["noShowRate"] < r["baseline"]["noShowRate"]
-    assert marcus.get("/scenarios").json()[0]["id"] == r["id"]
-    csv = marcus.get(f"/scenarios/{r['id']}/export.csv").text
-    assert "ESTIMATE, not a measured outcome" in csv
-    assert count(database, "SELECT count(*) FROM scenario_run WHERE NOT is_estimate") == 0
-    with database.connect() as conn, pytest.raises(Exception):
-        with conn.begin():
-            conn.execute(text("UPDATE scenario_run SET baseline_period = 'edited' WHERE scenario_id = :id"), {"id": r["id"]})
+def test_dashboard_no_show_rate_matches_a_direct_count(as_user, database):
+    """The rate on the dashboard, counted again straight from the appointment table."""
+    direct = count(database, """
+        SELECT count(*) FILTER (WHERE status = 'no_show')::float
+             / count(*) FILTER (WHERE status IN ('attended', 'no_show', 'late_cancelled'))
+        FROM appointment
+        WHERE clinic_id = 1 AND starts_at >= '2025-12-08 00:00 Australia/Sydney'
+          AND starts_at < '2026-12-08 00:00 Australia/Sydney'""")
+    shown = as_user(DANA).get("/dashboard/today").json()["noShowRate12m"]
+    assert shown == pytest.approx(direct) and 0.1 < shown < 0.4
 
 
 # ---------------------------------------------------------------- scenario 6: an unauthorised edit

@@ -42,16 +42,13 @@ def test_disabled_account_cannot_sign_in(client):
     assert res.status_code == 401 and res.json()["detail"] == "Email or password is not recognised."
 
 
-def test_account_locks_after_five_failed_sign_ins_and_an_admin_unlocks_it(client, as_user):
+def test_account_locks_after_five_failed_sign_ins(client, as_user):
     for _ in range(5):
         assert login(client, "l.becker@example.test", "wrong").status_code == 401
     locked = login(client, "l.becker@example.test")
     assert locked.status_code == 401 and "locked" in locked.json()["detail"]
-    priya = as_user(PRIYA)
-    user = next(u for u in priya.get("/users?q=becker").json())
-    assert user["failedSignIns"] >= 5
-    otp = priya.post(f"/users/{user['id']}/reset-password").json()["oneTimePassword"]
-    assert login(client, "l.becker@example.test", otp).status_code == 200
+    user = next(u for u in as_user(PRIYA).get("/users?q=becker").json())
+    assert user["failedSignIns"] >= 5, "the administrator sees the locked account"
 
 
 def test_no_token_or_a_bad_token_is_401(client):
@@ -100,15 +97,13 @@ def test_demo_accounts_are_listed_while_demo_tools_are_on(client):
 # ---------------------------------------------------------------- role access through the API (NFR-1)
 
 @pytest.mark.parametrize("email,method,path,expected", [
-    (DANA, "GET", "/kpis", 403),
     (DANA, "GET", "/users", 403),
     (DANA, "GET", "/audit", 403),
     (DANA, "PUT", "/providers/1/roster", 403),
-    (DANA, "POST", "/scenarios", 403),
     (DANA, "GET", "/me/sessions", 403),
-    (MARCUS, "GET", "/kpis", 200),
+    (MARCUS, "GET", "/providers/1/roster", 200),
     (MARCUS, "GET", "/users", 403),
-    (MARCUS, "PATCH", "/settings", 403),
+    (MARCUS, "GET", "/audit", 403),
     (MARCUS, "GET", "/providers/5/roster", 403),
     (AYLIN, "POST", "/appointments", 403),
     (AYLIN, "GET", "/dashboard/today", 403),
@@ -138,54 +133,18 @@ def test_every_refusal_is_audited_with_the_actor(as_user, database):
     assert after == before + 1
 
 
-# ---------------------------------------------------------------- administration (screens 22 to 26)
+# ---------------------------------------------------------------- administration (screens 22 and 26)
 
-def test_add_edit_and_disable_a_user(as_user, client):
+def test_accounts_are_listed_and_searchable(as_user):
     priya = as_user(PRIYA)
-    res = priya.post("/users", {"name": "Test Receptionist", "email": "Test.Reception@example.test",
-                                "role": "reception", "clinicId": 2})
-    assert res.status_code == 201, res.text
-    created, otp = res.json()["user"], res.json()["oneTimePassword"]
-    assert created["mustChangePassword"] and created["email"] == "test.reception@example.test"
-    assert login(client, "test.reception@example.test", otp).status_code == 200
-
-    dupe = priya.post("/users", {"name": "Copy", "email": "test.reception@example.test", "role": "reception", "clinicId": 2})
-    assert dupe.status_code == 422 and dupe.json()["field"] == "email"
-    taken = priya.post("/users", {"name": "Second Provider", "email": "p2@example.test", "role": "provider",
-                                  "clinicId": 1, "providerId": 1})
-    assert taken.status_code == 422 and "already has an account" in taken.json()["detail"]
-
-    edited = priya.patch(f"/users/{created['id']}", {"role": "clinic_manager", "clinicId": 2})
-    assert edited.json()["role"] == "clinic_manager"
-    assert priya.post(f"/users/{created['id']}/disable").json()["active"] is False
-    assert login(client, "test.reception@example.test", otp).status_code == 401
-    assert priya.post(f"/users/{priya.user['id']}/disable").status_code == 422
+    everyone = priya.get("/users").json()
+    assert len(everyone) == 28 and all("password" not in u and "password_hash" not in u for u in everyone)
+    assert [u["email"] for u in priya.get("/users?q=lenihan").json()] == [MARCUS]
 
 
 def test_permission_matrix_lists_every_permission(as_user):
     rows = as_user(PRIYA).get("/roles/permissions").json()
     assert len(rows) == 11 and rows[0]["permission"] == "appointment:create"
-
-
-def test_add_a_clinic_and_a_provider_by_configuration(as_user):
-    priya = as_user(PRIYA)
-    clinic = priya.post("/clinics", {"name": "Erina Health Hub", "opens": "08:00", "closes": "17:00",
-                                     "openDays": [1, 2, 3, 4, 5]})
-    assert clinic.status_code == 201, clinic.text
-    provider = priya.post("/providers", {"clinicId": clinic.json()["id"], "discipline": "Podiatry"})
-    assert provider.status_code == 201
-    assert provider.json()["code"] == f"Provider {provider.json()['id']:02d}"
-    assert priya.post("/clinics", {"name": "erina health hub", "opens": "08:00", "closes": "17:00"}).status_code == 422
-
-
-def test_policy_settings_change_is_audited_and_listed(as_user):
-    priya = as_user(PRIYA)
-    res = priya.patch("/settings", {"reminderHours": 72, "lateCancelHours": 24})
-    assert res.status_code == 200 and res.json()["changed"] == ["reminderHours"]
-    assert priya.patch("/settings", {"reminderHours": 5}).status_code == 422
-    latest = priya.get("/settings/changes").json()[0]
-    assert latest["label"] == "Send before appointment" and latest["to"] == "72 hours"
-    priya.patch("/settings", {"reminderHours": 48})
 
 
 def test_audit_log_filters_and_export(as_user):
@@ -213,13 +172,6 @@ def test_services_and_clinic_hours(as_user, database):
     assert frozen.isoformat() < "2026-12-08", "only past days are frozen"
 
 
-def test_reminder_queue_and_requeue(as_user):
-    dana = as_user(DANA)
-    view = dana.get("/reminders?state=all").json()
-    assert view["stats"]["queued"] > 0 and 0 < view["stats"]["coverage"] < 1
-    assert "requeued" in dana.post("/reminders/requeue", {}).json()
-
-
 def test_patients_search_and_new_reference(as_user):
     dana = as_user(DANA)
     found = dana.get("/patients?q=pt-0004").json()
@@ -238,3 +190,15 @@ def test_calendar_week(as_user):
 def test_health_reports_the_clock_and_data(client):
     body = client.get("/health").json()
     assert body["database"] == "ok" and body["seededFor"] == "2026-12-08"
+
+
+# ---------------------------------------------------------------- the 70% milestone build
+
+@pytest.mark.parametrize("method,path", [
+    ("GET", "/kpis"), ("GET", "/kpis/breakdown"), ("GET", "/scenarios"), ("POST", "/scenarios"),
+    ("GET", "/reminders"), ("POST", "/reminders/requeue"), ("POST", "/users"), ("POST", "/clinics"),
+    ("POST", "/providers"), ("PATCH", "/settings"),
+])
+def test_modules_left_out_of_this_build_have_no_routes(as_user, method, path):
+    res = getattr(as_user(PRIYA), method.lower())(path)
+    assert res.status_code in (404, 405)

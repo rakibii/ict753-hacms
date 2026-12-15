@@ -12,7 +12,6 @@ from ..errors import fail
 from ..views import appointment_row
 
 HM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
-EMAIL = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 
 
 def num(value: Any, name: str, field: str | None = None) -> int:
@@ -27,18 +26,6 @@ def num(value: Any, name: str, field: str | None = None) -> int:
     if number != number or number in (float("inf"), float("-inf")):
         fail(422, f"{name} is required.", **extra)
     return int(number) if number.is_integer() else number  # type: ignore[return-value]
-
-
-def number(value: Any, name: str) -> float:
-    if value is None or value == "" or isinstance(value, bool):
-        fail(422, f"{name} is required.")
-    try:
-        result = float(value)
-    except (TypeError, ValueError):
-        fail(422, f"{name} is required.")
-    if result != result:
-        fail(422, f"{name} is required.")
-    return result
 
 
 def text_value(value: Any, name: str, optional: bool = False, max_len: int = 500, field: str | None = None) -> str:
@@ -90,10 +77,3 @@ def csv_text(table: list[list[Any]]) -> str:
         s = "" if v is None else str(v)
         return '"' + s.replace('"', '""') + '"' if re.search(r'[",\n]', s) else s
     return "\n".join(",".join(cell(v) for v in r) for r in table) + "\n"
-
-
-def to_fixed(value: float, digits: int) -> str:
-    """JavaScript's toFixed: rounds half away from zero on the printed digits."""
-    from decimal import ROUND_HALF_UP, Decimal
-
-    return str(Decimal(value).quantize(Decimal(1).scaleb(-digits), rounding=ROUND_HALF_UP))

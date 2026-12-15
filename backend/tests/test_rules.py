@@ -1,4 +1,4 @@
-"""Business rules that need no database: scheduling, KPI definitions, the scenario model, RBAC."""
+"""Business rules that need no database: scheduling, the no-show rate, RBAC."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta
@@ -6,17 +6,15 @@ from datetime import datetime, timedelta
 import pytest
 
 from app import clock
-from app.fmt import describe_assumptions
-from app.kpi import Rec, kpi_values, no_show_by_lead, period_range
+from app.kpi import no_show_rate, period_range
 from app.rbac import ADMINISTRATOR, CLINIC_MANAGER, PROVIDER, RECEPTION, may
 from app.reference import Booking
-from app.scenario import Baseline, run_model
 from app.scheduling import (
     find_overlap, free_intervals, merge_intervals, rostered_minutes, service_minutes, slot_count, slot_problem, slots_for,
 )
 from app.seed.generate import reference
 from app.seed.rng import gamma2, hash_string, int_between, make_rng, poisson
-from app.util import js_round, median
+from app.util import js_round
 
 TZ = clock.zone("Australia/Sydney")
 NOW = clock.at("2026-12-08", "09:12", TZ)  # Tuesday
@@ -140,88 +138,16 @@ def test_service_length_applies_from_its_date():
     service.durations = [("2026-01-01", 20)]
 
 
-# ---------------------------------------------------------------- KPI definitions (scenario 4)
+# ---------------------------------------------------------------- the no-show rate on the dashboard
 
-def rec(status: str, minutes: int = 20, lead: int = 3, delay: float | None = None) -> Rec:
-    return Rec(1, 1, "Review", "2026-11-02", 1, 9, lead, status, minutes, False, delay)
-
-
-def test_kpi_definitions():
-    records = [rec("attended", 20, 1, 4.0), rec("attended", 40, 5, 6.0), rec("no_show", 20, 30),
-               rec("late_cancelled", 20, 2), rec("cancelled", 20, 9)]
-    k = kpi_values(records, [(1, 1, "2026-11-02", 120)])
-    assert k["scheduled"] == 5
-    assert k["eligible"] == 4, "cancellations with notice are left out of the no-show denominator"
-    assert k["noShowRate"] == pytest.approx(1 / 4)
-    assert k["cancellationRate"] == pytest.approx(2 / 5)
-    assert k["utilisation"] == pytest.approx(60 / 120)
-    assert k["unusedHours"] == pytest.approx(1.0)
-    assert k["medianLeadDays"] == pytest.approx(3.5)  # eligible leads 1, 2, 5, 30
-    assert k["averageDelayMinutes"] == pytest.approx(5.0)
+def test_no_show_rate_leaves_out_cancellations_made_with_notice():
+    assert no_show_rate({"attended": 2, "no_show": 1, "late_cancelled": 1, "cancelled": 1}) == pytest.approx(1 / 4)
+    assert no_show_rate({"cancelled": 3}) == 0
+    assert no_show_rate({}) == 0
 
 
-def test_median():
-    assert median([1, 2, 5, 30]) == 3.5
-    assert median([3]) == 3
-    assert median([]) == 0
-
-
-def test_lead_bands_cover_every_eligible_appointment():
-    bands = no_show_by_lead([rec("attended", lead=0), rec("no_show", lead=3), rec("attended", lead=40), rec("cancelled")])
-    assert sum(b["eligible"] for b in bands) == 3
-    assert bands[1]["rate"] == 1.0
-
-
-def test_period_ends_yesterday():
-    assert period_range("2026-12-08", "12m") == ("2025-12-08", "2026-12-08", "Last 12 months")
-    assert period_range("2026-12-08", "1m")[0] == "2026-11-08"
-
-
-# ---------------------------------------------------------------- the scenario model (scenario 5)
-
-def baseline() -> Baseline:
-    return Baseline(
-        metrics={"noShowRate": 0.2, "utilisation": 0.55, "unusedHours": 1000.0, "unservedRequests": 400,
-                 "meanWaitMinutes": 7.0},
-        assumptions={"reminderCoverage": 0.6, "reviewMinutes": 20, "walkInSlots": 5, "overbooking": False},
-        eligible=30000, no_show_reminded=0.15, no_show_unreminded=0.275, late_cancel_rate=0.07,
-        available_minutes=1_200_000, occupied_minutes=660_000, mean_attended_minutes=26, mean_booked_minutes=26,
-        booking_rate=0.6, reviews_booked=15000, reviews_attended=11000, clinic_days=750, provider_days=3100,
-        peak_hours=[(7, 0.25), (17, 0.24)], period_label="12 months to 7 Dec 2026")
-
-
-def test_baseline_assumptions_reproduce_the_baseline_no_show_rate():
-    b = baseline()
-    result = run_model(b, b.assumptions)
-    assert result["noShowRate"] == pytest.approx(0.15 * 0.6 + 0.275 * 0.4)
-
-
-def test_more_reminders_mean_fewer_no_shows():
-    b = baseline()
-    low = run_model(b, {**b.assumptions, "reminderCoverage": 0.6})
-    high = run_model(b, {**b.assumptions, "reminderCoverage": 0.95})
-    assert high["noShowRate"] < low["noShowRate"]
-    assert high["utilisation"] > low["utilisation"]
-
-
-def test_releasing_walk_in_slots_adds_available_time():
-    b = baseline()
-    fewer = run_model(b, {**b.assumptions, "walkInSlots": 2})
-    assert fewer["unservedRequests"] < b.metrics["unservedRequests"]
-
-
-def test_overbooking_adds_waiting():
-    b = baseline()
-    on = run_model(b, {**b.assumptions, "overbooking": True})
-    off = run_model(b, b.assumptions)
-    assert on["meanWaitMinutes"] > off["meanWaitMinutes"]
-
-
-def test_describe_assumptions():
-    base = {"reminderCoverage": 0.6, "reviewMinutes": 20, "walkInSlots": 5, "overbooking": False}
-    assert describe_assumptions(base, base) == "Baseline settings"
-    assert describe_assumptions({**base, "reminderCoverage": 0.95, "reviewMinutes": 15, "walkInSlots": 3}, base) == \
-        "Reminders 95%, review 15 min, 3 walk-in slots"
+def test_period_is_twelve_months_and_ends_yesterday():
+    assert period_range("2026-12-08") == ("2025-12-08", "2026-12-08")
 
 
 # ---------------------------------------------------------------- RBAC (scenario 6, NFR-1)

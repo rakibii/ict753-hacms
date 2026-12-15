@@ -2,11 +2,10 @@
 
 * Twelve months of history: Monday-to-Friday clinics (Gosford also on Saturday), about 18% of
   slots left unbooked, quieter December and January, and no-shows that rise with booking lead
-  time (Dantas et al., 2018). Reminders lower the no-show rate, which the capacity-planning
-  engine models.
+  time (Dantas et al., 2018). Reminders lower the no-show rate.
 * The live schedule: two weeks back and six weeks ahead of today, with check-ins, outcomes,
   reminders and follow-ups, as a working clinic would have them.
-* A short audit trail and four saved scenario runs (written after loading, see load.py).
+* A short audit trail.
 
 The main random stream reproduces frontend/src/lib/mock/history.ts and seed.ts draw for draw,
 so the API and the mock API show the same appointments and KPIs for the same day. Fields the
@@ -422,14 +421,10 @@ class _Builder:
         fixed = [
             (morning(yesterday, "09:30"), 2, "roster:manage", "provider", "prov 01", "allowed", 1,
              {"change": "Weekly pattern reviewed"}),
-            (morning(yesterday, "09:52"), 4, "analytics:read", "kpis", "clinic 2", "denied", 2,
+            (morning(yesterday, "09:52"), 4, "roster:manage", "provider", "prov 05", "denied", 2,
              {"reason": "role or clinic scope"}),
             (morning(clock.add_days(today, -2), "08:14"), 6, "auth:sign_in", "session", None, "denied", 2,
              {"reason": "account disabled"}),
-            (morning(clock.add_days(today, -1), "16:20"), 7, "settings:update", "settings", "reminderHours", "allowed",
-             None, {"key": "reminderHours", "from": "24", "to": "48"}),
-            (morning(clock.add_days(today, -5), "11:05"), 7, "settings:update", "settings", "bookingWindowWeeks",
-             "allowed", None, {"key": "bookingWindowWeeks", "from": "8", "to": "12"}),
         ]
         if gosford:
             fixed += [
