@@ -10,6 +10,37 @@ for testing reminder and capacity policies before they are applied.
 > real patient data, integrates with no live clinical or practice-management system, and sends no
 > real email or SMS. It offers no clinical recommendations and infers no individual health risk.
 
+## This branch: the 70% milestone build
+
+`milestone/70-percent` is a progress build for demonstration. It runs end to end on localhost with the core modules.
+The modules not in it are marked *Planned* in the side menu, and each opens its design. **Build progress** in the
+side menu shows this table inside the app.
+
+| Module | In this build | Not in this build |
+|---|---|---|
+| Appointment booking | Patients, booking, reschedule, cancel, check-in; double bookings refused | |
+| Availability and scheduling | Calendar, rosters, leave conflicts, services and clinic hours | |
+| Attendance and outcomes | Outcomes, append-only status history, follow-up list, the provider's own sessions | |
+| Operational dashboard | Today's queue, unused slots, capacity at risk, follow-ups | |
+| Sign-in and shared screens | Sign-in by role, Access denied, empty, loading and error states | |
+| Administration and audit | Accounts list, permission matrix, audit log | Adding and editing accounts, clinics and providers, policy settings |
+| Reminder workflow | A simulated reminder is queued, moved or withdrawn with its booking | Queue screen, simulated sending and retries |
+| Management analytics | | KPI screens, provider and lead-time breakdown, CSV export |
+| Capacity planning | | What-if scenarios and saved runs |
+
+That is 20 of the 28 designed screens (71%), 42 of 62 API operations (68%) and acceptance scenarios 1, 2, 3 and 6.
+The reminder queue, analytics and capacity planning are work package WP7 in the proposal, scheduled for Weeks 9–10; the
+admin editing screens are grouped with them. The database schema and the seed data are complete. Sections 1 to 12
+describe the whole project, not only this build.
+
+```bash
+git clone -b milestone/70-percent https://github.com/rakibii/ict753-hacms.git hacms-70
+cd hacms-70
+scripts/start.sh          # or: scripts/start.sh mock   (Node.js only, no database)
+```
+
+Then open http://localhost:3000 and sign in as `dana.whitfield@example.test` with the password `hacms-demo`.
+
 ---
 
 ## 1. Background
@@ -113,8 +144,8 @@ basis.
 | Unused capacity | Available minutes not occupied |
 | Unserved demand | Booking requests with no slot offered within 14 days |
 
-Each measure is defined once, in `database/migrations/005_kpi_views.sql` and `backend/app/kpi.py`, and a test checks
-that the two agree.
+Each measure is defined once, in `database/migrations/005_kpi_views.sql`. This build shows the no-show rate, on the
+dashboard (`backend/app/kpi.py`), and a test counts it again straight from the appointment table.
 
 The scenario engine estimates the change in utilisation and unserved demand under user-selected
 assumptions. Every scenario result is stored with its assumptions and labelled an **estimate**,
@@ -130,7 +161,7 @@ never a verified clinical improvement.
 
 ## 10. Acceptance scenarios
 
-These six scenarios are the acceptance tests for the Week 12 demonstration.
+These six scenarios are the acceptance tests for the Week 12 demonstration. Scenarios 1, 2, 3 and 6 work in this build.
 
 1. A receptionist books an available slot, then attempts a duplicate booking — the second transaction is rejected without corrupting data.
 2. A provider changes availability — conflicting future appointments are flagged for reassignment, never silently deleted.
@@ -165,18 +196,28 @@ and native mobile apps.
 
 ## 13. Running it
 
-**The whole system** (PostgreSQL, the FastAPI service and the web interface) starts with one command on macOS or
-Linux. It uses Docker Desktop if it is running, otherwise a local PostgreSQL 15+ (Postgres.app or Homebrew) with
-Python 3.11+ and Node.js 20.9+:
+**On a Mac or Linux**, one command starts PostgreSQL, the FastAPI service and the web interface. It uses Docker
+Desktop if it is running, otherwise a local PostgreSQL 15+ (Postgres.app or Homebrew) with Python 3.11+ and
+Node.js 20.9+:
 
 ```bash
 scripts/start.sh            # or: scripts/start.sh docker | native
 ```
 
-It creates `.env` with a random `API_SECRET_KEY`, applies the migrations, loads the synthetic data, starts the API
-on http://localhost:8000 (documentation at `/docs`) and the web interface on http://localhost:3000, and opens the
-browser. Sign in as `dana.whitfield@example.test` with the password `hacms-demo`; the sign-in page lists every
-demonstration account.
+On a Mac you can double-click **Start HACMS.command** instead. If PostgreSQL or Python is missing, the launcher offers
+to install them with Homebrew; if you say no, or there is no Homebrew, it runs the mock version below.
+
+The launcher creates `.env` with a random `API_SECRET_KEY`, applies the migrations, loads the synthetic data, starts
+the API on http://localhost:8000 (documentation at `/docs`) and the web interface on http://localhost:3000, and opens
+the browser. The sign-in page lists every demonstration account. Press Ctrl+C to stop.
+
+**The web interface on its own**, on its built-in mock API (Node.js only, no database). The screens, rules and sample
+data are the same, kept in the browser:
+
+```bash
+scripts/start.sh mock
+cd frontend && npm ci && npm run dev    # the same thing by hand, on any platform including Windows
+```
 
 **With Docker Compose directly** (any platform, including Windows):
 
@@ -185,39 +226,38 @@ cp .env.example .env       # set API_SECRET_KEY, e.g. openssl rand -hex 32
 docker compose up --build  # http://localhost:3000
 ```
 
-**The web interface on its own**, on its built-in mock API (Node.js only, no database):
-
-```bash
-scripts/start.sh mock      # or: cd frontend && npm ci && npm run dev
-```
+**Evenings and weekends.** The clinics are closed then, so the launcher starts the demo clock at 09:12 on a weekday and
+says so. Choose another time with `HACMS_DEMO_NOW=2026-12-17T09:12:00 scripts/start.sh`, or use the real time with
+`HACMS_DEMO_NOW=off`.
 
 **Tests**
 
 ```bash
-cd backend && python -m pytest tests -q   # 110 tests; the integration tests need PostgreSQL (TEST_DATABASE_URL)
+cd backend && python -m pytest tests -q   # 106 tests; 62 of them need PostgreSQL (TEST_DATABASE_URL)
 cd frontend && npm test                   # 20 business-rule tests for the mock API
 ```
 
-GitHub Actions runs both suites on every pull request, the back end against a PostgreSQL 16 service.
+GitHub Actions runs both suites on every push to this branch, the back end against a PostgreSQL 16 service.
 
 The API's guide (settings, design, decisions, routes) is in [backend/README.md](backend/README.md); the front end's
-(screens, demonstrating the six acceptance scenarios, the mock API) is in [frontend/README.md](frontend/README.md).
+(screens, demonstrating the acceptance scenarios, the mock API) is in [frontend/README.md](frontend/README.md).
 
 ## 14. Repository layout
 
 ```
 backend/
-  app/         FastAPI service: auth, RBAC, audit, booking rules, KPIs, scenarios, seed data
+  app/         FastAPI service: auth, RBAC, audit, booking rules, scheduling, attendance, seed data
   migrations/  Alembic environment that runs the SQL migrations in order
-  tests/       rule tests and integration tests for the six acceptance scenarios
+  tests/       rule tests and integration tests for acceptance scenarios 1, 2, 3 and 6
 frontend/
-  src/         Next.js web interface: all 28 screens, the mock API, Chart.js charts
+  src/         Next.js web interface: 20 of the 28 screens, the mock API (src/lib/milestone.ts lists the build's scope)
   tests/       business-rule tests for the mock API (Vitest)
   prototype/   earlier operational dashboard prototype (opens from disk)
 database/
   migrations/  versioned SQL schema: 001 initial, 002 KPI views, 003 status values, 004 workflow, 005 KPI views v2
   seed/        the original pandas seed generator and KPI cross-check
 scripts/       start.sh: launcher for the whole system, Docker or native, or the mock-only front end
+Start HACMS.command  opens scripts/start.sh with a double-click on a Mac
 docker-compose.yml  PostgreSQL, API and web interface
 docs/
   proposal/     Assessment 2 — project proposal
