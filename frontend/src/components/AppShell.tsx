@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { API_MODE, api, getServerInfo, onAuthProblem } from "@/lib/api/client";
 import { ROLE_LABEL } from "@/lib/format";
 import { takeFlash } from "@/lib/flash";
@@ -92,9 +92,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [flash, setFlashMessage] = useState<string | null>(null);
+  // After Sign out, the next person starts on their own home page, not on the page the last one left.
+  const signingOut = useRef(false);
 
   useEffect(() => {
-    if (ready && !user) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    if (ready && !user && !signingOut.current) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
   }, [ready, user, router, pathname]);
 
   useEffect(
@@ -142,8 +144,14 @@ export function AppShell({ children }: { children: ReactNode }) {
               <div key={gi} className="nav-links">
                 {group.label ? <p className="nav-section">{group.label}</p> : null}
                 {group.items.map((item) => (
-                  <Link key={item.href} href={item.href} className="nav-link" aria-current={active === item.href ? "page" : undefined}>
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`nav-link${item.planned ? " planned" : ""}`}
+                    aria-current={active === item.href ? "page" : undefined}
+                  >
                     {item.label}
+                    {item.planned ? <span className="nav-tag">Planned</span> : null}
                   </Link>
                 ))}
               </div>
@@ -159,6 +167,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   type="button"
                   className="nav-chip"
                   onClick={async () => {
+                    signingOut.current = true;
                     await signOut();
                     router.replace("/login");
                   }}

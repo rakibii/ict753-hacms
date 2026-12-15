@@ -1,11 +1,12 @@
 /**
- * Twelve months of synthetic appointment history for the analytics screens.
+ * Twelve months of synthetic appointment history.
  *
  * Generated in the browser with the same rules as database/seed/generate_seed.py:
  * a fixed random seed, Monday-to-Friday clinics (Gosford also on Saturday),
  * about 18% of slots left unbooked, quieter December and January, and no-shows
  * that rise with booking lead time (Dantas et al., 2018). Reminders lower the
- * no-show rate, which is what the capacity-planning engine models.
+ * no-show rate. This build reads the outcomes for the dashboard's no-show rate;
+ * available minutes and unserved requests are for the analytics screens to come.
  *
  * Records are compact and read-only. They cover the days before the live
  * mock schedule begins, so no appointment is counted twice.

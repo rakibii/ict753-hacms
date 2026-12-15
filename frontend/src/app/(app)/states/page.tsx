@@ -4,7 +4,7 @@
  * Screen 28 · Empty, loading and error states. The shared patterns, rendered
  * with the same components the screens use. Open /states to review them.
  */
-import { IconAlert, IconCalendar, IconChart, IconList, IconMail, IconSearch } from "@/components/icons";
+import { IconAlert, IconCalendar, IconSearch } from "@/components/icons";
 import { ButtonLink, EmptyState, ErrorState, LoadingRows, PageHeader } from "@/components/ui";
 import { fmtDayLong } from "@/lib/format";
 import { useUser } from "@/lib/session";
@@ -56,29 +56,6 @@ export default function StatesPage() {
             }
           >
             Check the reference, or add a new fictional patient.
-          </EmptyState>
-        </Panel>
-        <Panel title="Reminder queue · empty">
-          <EmptyState icon={<IconMail size={22} />} title="Nothing queued">
-            A reminder is queued when an appointment is booked 48 hours or more ahead.
-          </EmptyState>
-        </Panel>
-        <Panel title="Analytics · no data for filter">
-          <EmptyState icon={<IconChart size={22} />} title="No eligible appointments">
-            Nothing matches this clinic, service and period. Widen the period or choose another clinic.
-          </EmptyState>
-        </Panel>
-        <Panel title="Saved scenarios · empty">
-          <EmptyState
-            icon={<IconList size={22} />}
-            title="No saved runs yet"
-            action={
-              <ButtonLink href="/capacity" size="sm">
-                Run a scenario
-              </ButtonLink>
-            }
-          >
-            Each run in Capacity planning is saved here with its assumptions.
           </EmptyState>
         </Panel>
         <Panel title="Any table · loading">

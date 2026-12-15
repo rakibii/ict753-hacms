@@ -12,7 +12,7 @@ import type { AuditView, UserView } from "@/lib/types";
 function entityText(e: AuditView): string {
   if (!e.entityId) return e.entity;
   if (e.entity === "appointment") return `#${e.entityId}`;
-  if (e.entity === "kpis" || e.entity === "provider") return e.entityId;
+  if (e.entity === "provider") return e.entityId;
   return `${e.entity} ${e.entityId}`;
 }
 

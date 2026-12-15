@@ -43,8 +43,8 @@ export class ApiError extends Error {
 
 /* ------------------------------------------------------------------ session storage */
 
-const TOKEN_KEY = "hacms.token";
-const USER_KEY = "hacms.user";
+const TOKEN_KEY = "hacms-m70.token";
+const USER_KEY = "hacms-m70.user";
 
 function stores(): Storage[] {
   if (typeof window === "undefined") return [];

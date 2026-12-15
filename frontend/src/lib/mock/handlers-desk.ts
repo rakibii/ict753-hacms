@@ -13,7 +13,6 @@ import type {
   FollowUpView,
   PatientDetail,
   PatientSearch,
-  RemindersView,
   SessionsView,
   SlotsResponse,
 } from "../types";
@@ -41,7 +40,7 @@ import {
   slotsFor,
   toView,
 } from "./domain";
-import { clinicNoShowRate, reminderCoverage } from "./kpi";
+import { clinicNoShowRate } from "./kpi";
 import { patientCode } from "./reference";
 
 /* ------------------------------------------------------------------ helpers */
@@ -527,66 +526,6 @@ const getAttendance: Handler = (ctx, _p, req) => {
   return view;
 };
 
-/* ------------------------------------------------------------------ reminders */
-
-const listReminders: Handler = (ctx, _p, req) => {
-  const requested = req.query.get("clinic");
-  const clinicId = ctx.user.role === "administrator" && !requested ? null : clinicFor(ctx, requested);
-  requirePerm(ctx, "reminder:read", { clinicId }, "reminder", null);
-  const db = ctx.db;
-  const clinics = clinicId == null ? db.clinics.map((c) => c.id) : [clinicId];
-  const byId = new Map(db.appointments.map((a) => [a.id, a]));
-  const mine = db.reminders.filter((r) => clinics.includes(byId.get(r.appointmentId)?.clinicId ?? -1));
-  const state = req.query.get("state");
-  const lo = ctx.nowMs - 3 * DAY;
-  const hi = ctx.nowMs + 3 * DAY;
-  const rows = mine
-    .filter((r) => r.status !== "skipped" || state === "skipped")
-    .filter((r) => !state || state === "all" || r.status === state)
-    .filter((r) => {
-      const t = new Date(r.sendAt).getTime();
-      return t >= lo && t <= hi;
-    })
-    .sort((a, b) => (a.sendAt < b.sendAt ? 1 : -1))
-    .slice(0, 60)
-    .map((r) => {
-      const a = byId.get(r.appointmentId)!;
-      return { id: r.id, patientCode: patientCode(a.patientId), appointmentId: a.id, channel: r.channel, sendAt: r.sendAt, appointmentAt: a.startAt, status: r.status };
-    });
-  const view: RemindersView = {
-    date: todayKey(ctx),
-    stats: {
-      queued: mine.filter((r) => r.status === "queued").length,
-      sent: mine.filter((r) => r.status === "sent").length,
-      failed: mine.filter((r) => r.status === "failed").length,
-      coverage: memo(db, `cov:${clinics.join(",")}`, () => reminderCoverage(db, clinics, todayKey(ctx))),
-    },
-    rows,
-  };
-  return view;
-};
-
-const requeueFailed: Handler = (ctx, _p, req) => {
-  const requested = (req.body.clinic as string | undefined) ?? null;
-  const clinicId = ctx.user.role === "administrator" && !requested ? null : clinicFor(ctx, requested);
-  requirePerm(ctx, "reminder:manage", { clinicId }, "reminder", null);
-  const db = ctx.db;
-  const byId = new Map(db.appointments.map((a) => [a.id, a]));
-  let count = 0;
-  for (const r of db.reminders) {
-    const a = byId.get(r.appointmentId);
-    if (!a || r.status !== "failed" || (clinicId != null && a.clinicId !== clinicId)) continue;
-    if (a.status !== "booked" || new Date(a.startAt).getTime() - ctx.nowMs < 2 * HOUR) continue;
-    r.status = "queued";
-    r.sendAt = new Date(ctx.nowMs + HOUR).toISOString();
-    r.attempts += 1;
-    r.changedAt = ctx.nowIso;
-    count += 1;
-  }
-  audit(ctx, { action: "reminder:requeue", entity: "reminder", entityId: null, outcome: "allowed", clinicId, detail: { count } });
-  return { requeued: count };
-};
-
 /* ------------------------------------------------------------------ calendar and sessions */
 
 const getCalendar: Handler = (ctx, _p, req) => {
@@ -746,8 +685,6 @@ export const DESK_ROUTES: [string, string, Handler][] = [
   ["GET", "/follow-ups", listFollowUps],
   ["POST", "/follow-ups/:id/close", closeFollowUp],
   ["GET", "/attendance", getAttendance],
-  ["GET", "/reminders", listReminders],
-  ["POST", "/reminders/requeue", requeueFailed],
   ["GET", "/calendar", getCalendar],
   ["GET", "/me/sessions", mySessions],
   ["GET", "/services", listServices],

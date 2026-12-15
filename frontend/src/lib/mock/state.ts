@@ -4,15 +4,16 @@
  * and get a genuine 409 (acceptance scenario 1).
  *
  * The data resets each day, because the synthetic schedule is generated
- * around today's date.
+ * around today's date. The keys carry the build's name, so this build never
+ * reads data that another HACMS build left in the same browser.
  */
-import type { Appointment, AuditEvent, Clinic, FollowUp, HistoryEvent, Leave, PolicySettings, Provider, Reminder, Roster, ScenarioRun, Service, User } from "../types";
+import type { Appointment, AuditEvent, Clinic, FollowUp, HistoryEvent, Leave, PolicySettings, Provider, Reminder, Roster, Service, User } from "../types";
 import { dayKey, now } from "../time";
 
 export const DB_VERSION = 3;
-const STORAGE_KEY = "hacms.mock-db";
-const SESSION_KEY = "hacms.mock-sessions";
-const CHANNEL = "hacms-mock";
+const STORAGE_KEY = "hacms-m70.mock-db";
+const SESSION_KEY = "hacms-m70.mock-sessions";
+const CHANNEL = "hacms-m70-mock";
 
 export type StoredUser = User & { password: string };
 
@@ -35,7 +36,6 @@ export interface MockDB {
     audit: number;
     leave: number;
     user: number;
-    scenario: number;
     clinic: number;
     provider: number;
     service: number;
@@ -53,7 +53,6 @@ export interface MockDB {
   users: StoredUser[];
   audit: AuditEvent[];
   settings: PolicySettings;
-  scenarios: ScenarioRun[];
   demo: { raceNextBooking: boolean };
 }
 

@@ -97,21 +97,6 @@ export function fmtPct(rate: number, digits = 1): string {
   return `${(rate * 100).toFixed(digits)}%`;
 }
 
-const MINUS = "−";
-
-/** Signed percentage-point change: "−3.2 pts" */
-export function fmtPts(delta: number): string {
-  const v = delta * 100;
-  if (Math.abs(v) < 0.05) return "0.0 pts";
-  return `${v < 0 ? MINUS : "+"}${Math.abs(v).toFixed(1)} pts`;
-}
-
-export function fmtSigned(n: number, unit = "", digits = 0): string {
-  if (Math.abs(n) < Math.pow(10, -digits) / 2) return `0${digits ? "." + "0".repeat(digits) : ""}${unit}`;
-  const body = digits ? Math.abs(n).toFixed(digits) : fmtInt(Math.abs(n));
-  return `${n < 0 ? MINUS : "+"}${body}${unit}`;
-}
-
 export const STATUS_LABEL: Record<AppointmentStatus, string> = {
   booked: "Booked",
   arrived: "Checked in",
@@ -138,14 +123,6 @@ export const REMINDER_LABEL: Record<ReminderStatus, string> = {
   withdrawn: "Withdrawn",
 };
 
-export const REMINDER_TONE: Record<ReminderStatus, Tone> = {
-  queued: "grey",
-  sent: "teal",
-  failed: "red",
-  skipped: "amber",
-  withdrawn: "grey",
-};
-
 export const FOLLOW_UP_LABEL: Record<FollowUpReason, string> = {
   no_show: "No-show",
   late_cancelled: "Late cancelled",
@@ -168,21 +145,3 @@ export const ROLE_LABEL: Record<Role, string> = {
 };
 
 export const CHANNEL_LABEL = { sms: "SMS", email: "Email" } as const;
-
-/** "Reminders 95%, review 15 min, 3 walk-in slots" — a run's assumptions against the baseline. */
-export function describeAssumptions(
-  a: { reminderCoverage: number; reviewMinutes: number; walkInSlots: number; overbooking: boolean },
-  b: { reminderCoverage: number; reviewMinutes: number; walkInSlots: number },
-): string {
-  const parts: string[] = [];
-  if (Math.round(a.reminderCoverage * 100) !== Math.round(b.reminderCoverage * 100)) parts.push(`Reminders ${Math.round(a.reminderCoverage * 100)}%`);
-  if (a.reviewMinutes !== b.reviewMinutes) parts.push(`review ${a.reviewMinutes} min`);
-  if (a.walkInSlots !== b.walkInSlots) parts.push(`${a.walkInSlots} walk-in slot${a.walkInSlots === 1 ? "" : "s"}`);
-  if (a.overbooking) parts.push("simulated overbooking, 2 peak no-show hours");
-  if (!parts.length) return "Baseline settings";
-  const text = parts.join(", ");
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-/** Service names shared by every clinic, used by the analytics filters. */
-export const SERVICE_NAMES = ["Initial consultation", "Review", "Physiotherapy"];

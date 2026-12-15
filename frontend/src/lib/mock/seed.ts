@@ -4,13 +4,12 @@
  * a short audit trail are generated with the same fixed random seed, so the
  * data is identical for everyone on the same day.
  */
-import type { Appointment, AppointmentStatus, AuditEvent, FollowUp, HistoryEvent, Reminder, ScenarioAssumptions, ScenarioRun, Tone } from "../types";
+import type { Appointment, AppointmentStatus, AuditEvent, FollowUp, HistoryEvent, Reminder, Tone } from "../types";
 import { DAY, HOUR, MINUTE, addDaysKey, at, dayKey, hmToMinutes, overlaps, weekdayOfKey } from "../time";
 import { heldWindows, invalidate, mergeIntervals, rosterDay } from "./domain";
 import { LIVE_PAST_DAYS, noShowProbability, pickService } from "./history";
 import { CLINICS, DEFAULT_SETTINGS, PROVIDERS, ROSTERS, SEEDED_PATIENTS, SERVICES, USERS } from "./reference";
 import { RANDOM_SEED, gamma2, hashString, intBetween, makeRng, pick, type Rng } from "./rng";
-import { baselineStats, runModel } from "./scenario";
 import { DB_VERSION, registerSeeder, type MockDB } from "./state";
 
 const FUTURE_DAYS = 41;
@@ -58,7 +57,6 @@ export function buildSeed(today: Date): MockDB {
       audit: 0,
       leave: 0,
       user: USERS.length,
-      scenario: 12,
       clinic: CLINICS.length,
       provider: PROVIDERS.length,
       service: SERVICES.length,
@@ -76,7 +74,6 @@ export function buildSeed(today: Date): MockDB {
     users: clone(USERS),
     audit: [],
     settings: { ...DEFAULT_SETTINGS },
-    scenarios: [],
     demo: { raceNextBooking: false },
   };
 
@@ -275,7 +272,6 @@ export function buildSeed(today: Date): MockDB {
   invalidate(db);
 
   seedAudit(db, rng, nowMs);
-  seedScenarios(db, nowMs);
   return db;
 }
 
@@ -333,9 +329,9 @@ function seedAudit(db: MockDB, rng: Rng, nowMs: number): void {
     {
       at: iso(morning(yesterday, "09:52")),
       userId: 4,
-      action: "analytics:read",
-      entity: "kpis",
-      entityId: "clinic 2",
+      action: "roster:manage",
+      entity: "provider",
+      entityId: "prov 05",
       outcome: "denied",
       clinicId: 2,
       detail: { reason: "role or clinic scope" },
@@ -349,26 +345,6 @@ function seedAudit(db: MockDB, rng: Rng, nowMs: number): void {
       outcome: "denied",
       clinicId: 2,
       detail: { reason: "account disabled" },
-    },
-    {
-      at: iso(morning(addDaysKey(today, -1), "16:20")),
-      userId: 7,
-      action: "settings:update",
-      entity: "settings",
-      entityId: "reminderHours",
-      outcome: "allowed",
-      clinicId: null,
-      detail: { key: "reminderHours", from: "24", to: "48" },
-    },
-    {
-      at: iso(morning(addDaysKey(today, -5), "11:05")),
-      userId: 7,
-      action: "settings:update",
-      entity: "settings",
-      entityId: "bookingWindowWeeks",
-      outcome: "allowed",
-      clinicId: null,
-      detail: { key: "bookingWindowWeeks", from: "8", to: "12" },
     },
   ];
   if (gosford) {
@@ -398,35 +374,6 @@ function seedAudit(db: MockDB, rng: Rng, nowMs: number): void {
   out.push(...fixed.filter((e) => new Date(e.at).getTime() <= nowMs));
   out.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
   db.audit = out.map((e) => ({ ...e, id: ++db.seq.audit }));
-}
-
-function seedScenarios(db: MockDB, nowMs: number): void {
-  const stats = baselineStats(db);
-  const base = stats.assumptions;
-  const runs: { n: number; daysAgo: number; hm: string; a: Partial<ScenarioAssumptions> }[] = [
-    { n: 9, daysAgo: 9, hm: "09:12", a: { reviewMinutes: 15 } },
-    { n: 10, daysAgo: 6, hm: "16:40", a: { overbooking: true } },
-    { n: 11, daysAgo: 3, hm: "10:15", a: { reminderCoverage: 0.8 } },
-    { n: 12, daysAgo: 1, hm: "14:02", a: { reminderCoverage: 0.95, reviewMinutes: 15, walkInSlots: 3 } },
-  ];
-  const today = dayKey(new Date(nowMs));
-  db.scenarios = runs.map(({ n, daysAgo, hm, a }) => {
-    const assumptions = { ...base, ...a };
-    const run: ScenarioRun = {
-      id: n,
-      number: n,
-      createdAt: at(addDaysKey(today, -daysAgo), hm).toISOString(),
-      createdBy: 2,
-      assumptions,
-      baselineAssumptions: base,
-      baseline: stats.metrics,
-      result: runModel(stats, assumptions),
-      baselinePeriod: stats.periodLabel,
-      data: "Synthetic, fixed random seed",
-    };
-    return run;
-  });
-  db.seq.scenario = 12;
 }
 
 registerSeeder(buildSeed);

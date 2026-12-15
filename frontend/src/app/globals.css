@@ -196,6 +196,24 @@ textarea {
   font-weight: 500;
 }
 
+/* Menu items of modules that are not in the 70% milestone build. */
+.nav-link.planned {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  padding-right: 8px;
+  white-space: nowrap;
+}
+.nav-tag {
+  font-size: 10.5px;
+  font-weight: 400;
+  color: var(--amber-light);
+}
+.nav-link[aria-current="page"] .nav-tag {
+  color: #fff;
+}
+
 .nav-section {
   margin: 18px 0 7px;
   padding: 0 12px;
@@ -513,6 +531,39 @@ textarea {
 }
 
 /* ------------------------------------------------------------------ stat tiles */
+
+/* Build progress and the pages of planned modules. */
+.design-preview {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.plain-list {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.6;
+}
+.plain-list li + li {
+  margin-top: 8px;
+}
+.next-steps {
+  margin: 0;
+}
+.next-steps > div + div {
+  margin-top: 16px;
+}
+.next-steps dt {
+  color: var(--ground);
+  font-weight: 600;
+  font-size: 13.5px;
+}
+.next-steps dd {
+  margin: 3px 0 0;
+  color: var(--dark-text);
+  line-height: 1.55;
+}
 
 .stat {
   background: var(--white);

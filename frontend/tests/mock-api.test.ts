@@ -1,13 +1,15 @@
 /**
- * Business rules of the mock API, checked against the acceptance scenarios.
- * The FastAPI service must pass the same checks (backend/tests mirrors several).
+ * Business rules of the mock API, checked against acceptance scenarios 1, 2, 3
+ * and 6. The FastAPI service must pass the same checks (backend/tests mirrors
+ * several). Scenarios 4 and 5 are not in the 70% milestone build.
  */
 import { beforeEach, describe, expect, it } from "vitest";
 import { handle } from "@/lib/mock/server";
 import { _resetCacheForTests, loadDb } from "@/lib/mock/state";
+import { API_OPERATIONS, MODULES, SCENARIOS, SCREENS_HERE, SCREENS_TOTAL } from "@/lib/milestone";
 import { DEMO_PASSWORD } from "@/lib/mock/reference";
 import { HOUR, MINUTE, dayKey, setNow } from "@/lib/time";
-import type { AppointmentView, BookingResult, KpiResponse, LeaveConflicts, LeaveResult, ScenarioRun, SlotsResponse } from "@/lib/types";
+import type { AppointmentView, BookingResult, DashboardToday, LeaveConflicts, LeaveResult, SlotsResponse } from "@/lib/types";
 
 // Tuesday 8 December 2026, 09:12 local time: the day on the designs.
 const NOW = new Date(2026, 11, 8, 9, 12);
@@ -214,32 +216,15 @@ describe("scenario 2: leave over booked appointments", () => {
   });
 });
 
-describe("scenario 4 and 5: analytics and capacity planning", () => {
-  it("compares two clinics on the same definitions", () => {
-    const token = signIn(MARCUS);
-    const res = call("GET", "/kpis?clinics=1,2&service=all&period=12m", token);
+describe("dashboard", () => {
+  it("shows the clinic's 12-month no-show rate and counts that add up", () => {
+    const res = call("GET", "/dashboard/today", signIn(DANA));
     expect(res.status).toBe(200);
-    const k = res.body as KpiResponse;
-    expect(k.perClinic).toHaveLength(2);
-    for (const c of k.perClinic) {
-      expect(c.kpi.noShowRate).toBeGreaterThan(0.15);
-      expect(c.kpi.noShowRate).toBeLessThan(0.3);
-      expect(c.kpi.utilisation).toBeGreaterThan(0.4);
-      expect(c.kpi.utilisation).toBeLessThan(0.75);
-    }
-    const eligible = k.perClinic.reduce((s, c) => s + c.kpi.eligible, 0);
-    expect(k.totals.eligible).toBe(eligible);
-  });
-
-  it("stores each scenario run with its assumptions and lowers no-shows with more reminders", () => {
-    const token = signIn(MARCUS);
-    const base = call("GET", "/scenarios/baseline", token).body as { metrics: { noShowRate: number } };
-    const res = call("POST", "/scenarios", token, { reminderCoverage: 0.95, reviewMinutes: 20, walkInSlots: 5, overbooking: false });
-    expect(res.status).toBe(201);
-    const run = res.body as ScenarioRun;
-    expect(run.assumptions.reminderCoverage).toBe(0.95);
-    expect(run.result.noShowRate).toBeLessThan(base.metrics.noShowRate);
-    expect((call("GET", "/scenarios", token).body as ScenarioRun[])[0].number).toBe(run.number);
+    const d = res.body as DashboardToday;
+    expect(d.noShowRate12m).toBeGreaterThan(0.15);
+    expect(d.noShowRate12m).toBeLessThan(0.3);
+    expect(d.bookableSlots).toBe(d.booked + d.unusedSlots);
+    expect(d.rows.every((r) => r.appointment.clinicId === 1)).toBe(true);
   });
 });
 
@@ -257,8 +242,8 @@ describe("scenario 6: access control", () => {
     expect(denials.map((e) => e.action)).toEqual(expect.arrayContaining(["appointment:read", "appointment:update"]));
   });
 
-  it("keeps analytics and administration to the roles that need them", () => {
-    expect(call("GET", "/kpis", signIn(TOMAS)).status).toBe(403);
+  it("keeps rosters and administration to the roles that need them", () => {
+    expect(call("GET", "/providers/5/roster", signIn(TOMAS)).status).toBe(403);
     expect(call("GET", "/audit", signIn(MARCUS)).status).toBe(403);
     expect(call("GET", "/audit", signIn(PRIYA)).status).toBe(200);
   });
@@ -269,12 +254,27 @@ describe("scenario 6: access control", () => {
     const other = loadDb().appointments.find((a) => a.providerId === 3 && a.status === "booked")!;
     expect(call("POST", `/appointments/${other.id}/outcome`, token, { outcome: "attended", override: true, note: "x" }).status).toBe(403);
   });
+});
 
-  it("writes each policy change to the audit log", () => {
+describe("the 70% milestone build", () => {
+  it("does not answer for the modules left out", () => {
     const token = signIn(PRIYA);
-    const res = call("PATCH", "/settings", token, { lateCancelHours: 48 });
-    expect(res.status).toBe(200);
-    expect(loadDb().audit.at(-1)).toMatchObject({ action: "settings:update", entityId: "lateCancelHours", outcome: "allowed" });
-    expect(call("PATCH", "/settings", token, { lateCancelHours: 7 }).status).toBe(422);
+    for (const [method, path] of [
+      ["GET", "/kpis"],
+      ["GET", "/scenarios"],
+      ["GET", "/reminders"],
+      ["POST", "/users"],
+      ["POST", "/clinics"],
+      ["PATCH", "/settings"],
+    ]) {
+      expect([404, 405]).toContain(call(method, path, token).status);
+    }
+  });
+
+  it("reports the share of screens and scenarios it contains", () => {
+    expect([SCREENS_HERE, SCREENS_TOTAL]).toEqual([20, 28]);
+    expect(MODULES.every((m) => m.screens[0] <= m.screens[1])).toBe(true);
+    expect(SCENARIOS.filter((x) => x.here).map((x) => x.n)).toEqual([1, 2, 3, 6]);
+    expect(API_OPERATIONS[0]).toBeLessThan(API_OPERATIONS[1]);
   });
 });

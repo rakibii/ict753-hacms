@@ -4,10 +4,11 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { IconArrowRight, IconCheck } from "@/components/icons";
-import { ButtonLink, Card, Dark, Loader, PageHeader, Pill } from "@/components/ui";
+import { Card, Dark, Loader, PageHeader, Pill } from "@/components/ui";
 import { qs } from "@/lib/api/client";
 import { ROLE_LABEL } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
+import { PLANNED_PERMISSIONS } from "@/lib/milestone";
 import { eyebrowFor, useUser } from "@/lib/session";
 import type { PermissionRow, Role, UserView } from "@/lib/types";
 
@@ -37,7 +38,6 @@ export default function UsersPage() {
         eyebrow={eyebrowFor(user)}
         title="Users and roles"
         sub={all.data ? `${all.data.length} accounts across ${clinicCount === 3 ? "three" : clinicCount} clinics` : "Loading…"}
-        actions={<ButtonLink href="/admin/users/new">Add user</ButtonLink>}
       />
       <div className="grid-main">
         <Card flush>
@@ -63,9 +63,7 @@ export default function UsersPage() {
                     {list.map((u) => (
                       <tr key={u.id}>
                         <td>
-                          <Link href={`/admin/users/${u.id}`} style={{ color: "var(--ink)", fontWeight: 500 }}>
-                            {u.name}
-                          </Link>
+                          <span style={{ fontWeight: 500 }}>{u.name}</span>
                           <span className="table-sub mono" style={{ fontSize: 11.5 }}>
                             {u.email}
                           </span>
@@ -82,6 +80,7 @@ export default function UsersPage() {
               </div>
             )}
           </Loader>
+          <p className="card-foot">Adding and editing accounts is not in this build.</p>
         </Card>
         <div className="stack">
           <Card flush>
@@ -107,7 +106,10 @@ export default function UsersPage() {
                   <tbody>
                     {rows.map((r) => (
                       <tr key={r.permission}>
-                        <td title={r.permission}>{r.label}</td>
+                        <td title={r.permission}>
+                          {r.label}
+                          {PLANNED_PERMISSIONS.has(r.permission) ? <span className="muted nowrap"> · planned</span> : null}
+                        </td>
                         {ROLE_COLS.map((c) => (
                           <td key={c.role}>
                             {r.roles.includes(c.role) ? (
@@ -129,7 +131,7 @@ export default function UsersPage() {
             </Loader>
           </Card>
           <Dark eyebrow="Enforcement">
-            <p>Disabling an account revokes its token on the next request. Nothing is deleted — the audit trail has to outlive the account.</p>
+            <p>A disabled account loses its session on the next request. Nothing is deleted — the audit trail has to outlive the account.</p>
             <p style={{ marginTop: 16 }}>
               <Link href="/admin/audit">
                 Open the audit log <IconArrowRight size={14} />

@@ -1,8 +1,11 @@
 # HACMS front end (Next.js)
 
-The web interface for HACMS: all 28 screens from the UI/UX canvas
-([docs/design/ui-ux](../docs/design/ui-ux/README.md)), built with React (Next.js 16), TypeScript and Chart.js,
-as set out in the Assessment 2 proposal.
+The web interface for HACMS, built with React (Next.js 16) and TypeScript from the UI/UX canvas
+([docs/design/ui-ux](../docs/design/ui-ux/README.md)), as set out in the Assessment 2 proposal.
+
+> **70% milestone build.** 20 of the 28 screens are here. The other eight are marked *Planned* in the side menu where
+> they have an item, and open a page with their design. `src/lib/milestone.ts` holds the scope; the **Build progress**
+> page (`/progress`) shows it. Chart.js arrives with the analytics screens.
 
 It runs in two modes. **Live** (`NEXT_PUBLIC_API_MODE=live`) sends every request to the FastAPI service in
 [backend/](../backend/README.md), on PostgreSQL. **Mock** (the default when you run this folder on its own) answers
@@ -55,40 +58,42 @@ Copy `.env.example` to `.env.local` to change them.
 
 ## Screens and routes
 
-| # | Screen | Route | Roles |
-|---|---|---|---|
-| 01 | Sign in | `/login` | All |
-| 02 | Operational dashboard | `/dashboard` | Reception, manager |
-| 03–04 | New booking, Booking rejected (409) | `/bookings/new` | Reception, manager |
-| 05 | Booking confirmed (201) | `/appointments/{id}/confirmed` | Reception, manager |
-| 06 | Patients | `/patients` | Reception, manager |
-| 07 | Appointment details | `/appointments/{id}` | All (provider: own) |
-| 08 | Reschedule | `/appointments/{id}/reschedule` | Reception, manager |
-| 09 | Cancel appointment | `/appointments/{id}/cancel` | Reception, manager |
-| 10 | Follow-up list | `/follow-ups` | Reception, manager |
-| 11 | Attendance and outcomes | `/appointments/{id}/outcome` (list at `/attendance`) | Reception, manager, provider |
-| 12 | Reminder queue | `/reminders` | Reception, manager, administrator |
-| 13 | Calendar | `/calendar` | All (provider: own) |
-| 14 | Provider availability | `/rosters/{providerId}` | Manager |
-| 15 | Resolve leave conflicts | `/rosters/leave/{leaveId}` | Manager |
-| 16 | Services and slot capacity | `/services` | Manager |
-| 17 | Management analytics | `/analytics` | Manager, administrator |
-| 18 | Provider and lead-time breakdown | `/analytics/breakdown` | Manager, administrator |
-| 19 | Capacity planning | `/capacity` | Manager, administrator |
-| 20 | Saved scenarios | `/capacity/scenarios` | Manager, administrator |
-| 21 | Provider: my sessions | `/my-sessions` | Provider |
-| 22 | Users and roles | `/admin/users` | Administrator |
-| 23 | Add or edit user | `/admin/users/new`, `/admin/users/{id}` | Administrator |
-| 24 | Clinics and providers | `/admin/clinics` | Administrator |
-| 25 | Policy settings | `/admin/settings` | Administrator |
-| 26 | Audit log | `/admin/audit` | Administrator |
-| 27 | Access denied (403) | `/403` | All |
-| 28 | Empty, loading and error states | `/states` (shared components) | All |
+| # | Screen | Route | Roles | This build |
+|---|---|---|---|---|
+| 01 | Sign in | `/login` | All | Yes |
+| 02 | Operational dashboard | `/dashboard` | Reception, manager | Yes |
+| 03–04 | New booking, Booking rejected (409) | `/bookings/new` | Reception, manager | Yes |
+| 05 | Booking confirmed (201) | `/appointments/{id}/confirmed` | Reception, manager | Yes |
+| 06 | Patients | `/patients` | Reception, manager | Yes |
+| 07 | Appointment details | `/appointments/{id}` | All (provider: own) | Yes |
+| 08 | Reschedule | `/appointments/{id}/reschedule` | Reception, manager | Yes |
+| 09 | Cancel appointment | `/appointments/{id}/cancel` | Reception, manager | Yes |
+| 10 | Follow-up list | `/follow-ups` | Reception, manager | Yes |
+| 11 | Attendance and outcomes | `/appointments/{id}/outcome` (list at `/attendance`) | Reception, manager, provider | Yes |
+| 12 | Reminder queue | `/reminders` | Reception, manager, administrator | Planned |
+| 13 | Calendar | `/calendar` | All (provider: own) | Yes |
+| 14 | Provider availability | `/rosters/{providerId}` | Manager | Yes |
+| 15 | Resolve leave conflicts | `/rosters/leave/{leaveId}` | Manager | Yes |
+| 16 | Services and slot capacity | `/services` | Manager | Yes |
+| 17 | Management analytics | `/analytics` | Manager, administrator | Planned |
+| 18 | Provider and lead-time breakdown | `/analytics/breakdown` | Manager, administrator | Planned |
+| 19 | Capacity planning | `/capacity` | Manager, administrator | Planned |
+| 20 | Saved scenarios | `/capacity/scenarios` | Manager, administrator | Planned |
+| 21 | Provider: my sessions | `/my-sessions` | Provider | Yes |
+| 22 | Users and roles | `/admin/users` | Administrator | Yes |
+| 23 | Add or edit user | `/admin/users/new`, `/admin/users/{id}` | Administrator | Planned |
+| 24 | Clinics and providers | `/admin/clinics` | Administrator | Planned |
+| 25 | Policy settings | `/admin/settings` | Administrator | Planned |
+| 26 | Audit log | `/admin/audit` | Administrator | Yes |
+| 27 | Access denied (403) | `/403` | All | Yes |
+| 28 | Empty, loading and error states | `/states` (shared components) | All | Yes |
 
 The side menu is filtered by role (screen inventory, decision 4). Hiding an item is convenience only: every
 request is checked by the API, and a refused request opens Access denied and is written to the audit log.
 
-## Demonstrating the six acceptance scenarios
+## Demonstrating the acceptance scenarios
+
+Scenarios 1, 2, 3 and 6 work in this build.
 
 1. **Booking and double-booking.** As Dana, open *New booking* in two browser tabs (tick *Keep me signed in* so
    both tabs share the session). Pick the same free slot in both, confirm in the first tab (201, *Booking
@@ -99,10 +104,8 @@ request is checked by the API, and a refused request opens Access denied and is 
    appointment has a decision, then reassignments and follow-ups are written together.
 3. **No-show.** As Dana, open *Attendance*, record a no-show. The status history, the dashboard tiles and the
    follow-up list update from the same record (open the dashboard in another tab to watch it change).
-4. **Two clinics compared.** As Marcus, open *Analytics* and toggle the clinic chips. Every figure uses the
-   definitions on the *Policy settings* screen.
-5. **Reminder policy scenario.** As Marcus, open *Capacity planning*, move *Reminder coverage* and run the
-   scenario. The run is stored with its assumptions under *Saved scenarios* and can be reopened or exported.
+4. **Two clinics compared.** Planned, with *Analytics*.
+5. **Reminder policy scenario.** Planned, with *Capacity planning*.
 6. **Unauthorised edit.** As Dana, *Demo tools → Try to cancel another clinic's appointment*. The API refuses
    (403), *Access denied* names no record detail, and as Priya the *Audit log* (filter *Denied only*) shows the
    attempt.
@@ -122,10 +125,11 @@ request is checked by the API, and a refused request opens Access denied and is 
 - **RBAC.** `rbac.ts` mirrors `backend/app/rbac.py`, including the three permissions the Users and roles design
   added (`service:manage`, `masterdata:manage`, `settings:manage`).
 - **Synthetic data.** `seed.ts` builds two weeks back and six weeks ahead around today for 13 providers at three
-  clinics; `history.ts` builds 12 months of history for analytics. Both use the fixed seed `20261026` from
+  clinics; `history.ts` builds 12 months of history. Both use the fixed seed `20261026` from
   `database/seed/generate_seed.py`, so everyone sees the same data on the same day. The data resets each day.
-- **KPIs.** `kpi.ts` defines each KPI once, matching `002_kpi_views.sql`; `scenario.ts` is the what-if model,
-  with its assumptions written out at the top of the file.
+- **KPIs.** `kpi.ts` works out the dashboard's 12-month no-show rate, on the definition in `005_kpi_views.sql`.
+- **Storage.** The keys start with `hacms-m70`, so this build never reads data that another HACMS build left in the
+  same browser.
 
 `tests/mock-api.test.ts` checks the business rules against the acceptance scenarios; `backend/tests` checks the
 FastAPI service against the same scenarios.
@@ -159,8 +163,7 @@ The open points this README listed before the API existed are settled in the API
 ## Accessibility
 
 Labels on every field, errors under the field and announced with `role="alert"`, visible focus rings, status
-pills that always carry a word as well as a colour, charts with a hidden data table for screen readers, and a
-menu that collapses on a phone. Run an automated scan (for example axe) and a keyboard pass as part of the
+pills that always carry a word as well as a colour, and a menu that collapses on a phone. Run an automated scan (for example axe) and a keyboard pass as part of the
 usability tests (NFR-6).
 
 ## Layout
@@ -168,10 +171,11 @@ usability tests (NFR-6).
 ```
 src/
   app/                 routes (App Router); (app)/ holds the signed-in screens
-  components/          shell, UI building blocks, charts, booking and user forms
+  components/          shell, UI building blocks, the booking form, the page for planned modules
   lib/
     api/client.ts      requests, tokens, 401/403 handling, CSV download
-    mock/              the in-browser API: handlers, rules, seed data, KPIs, scenarios
+    milestone.ts       what the 70% milestone build contains, and what comes next
+    mock/              the in-browser API: handlers, rules, seed data
     types.ts           domain and API types
     format.ts, time.ts display formats and the demo clock
 tests/                 Vitest business-rule tests

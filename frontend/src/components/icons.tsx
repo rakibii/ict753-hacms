@@ -91,17 +91,6 @@ export const IconSearch = (p: IconProps) => (
     <path d="m20 20-3.5-3.5" />
   </svg>
 );
-export const IconMail = (p: IconProps) => (
-  <svg {...base(p)}>
-    <rect x="3" y="5" width="18" height="14" rx="2" />
-    <path d="m3 7 9 6 9-6" />
-  </svg>
-);
-export const IconChart = (p: IconProps) => (
-  <svg {...base(p)}>
-    <path d="M4 20h16M7 16v-5M12 16V8M17 16v-3" />
-  </svg>
-);
 export const IconList = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M5 7h14M5 12h10M5 17h7" />

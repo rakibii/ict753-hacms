@@ -167,36 +167,6 @@ export interface PolicySettings {
   lockAfterFailedSignIns: number;
 }
 
-export interface ScenarioAssumptions {
-  /** Share of eligible appointments that get a reminder, 0..1. */
-  reminderCoverage: number;
-  reviewMinutes: number;
-  walkInSlots: number;
-  overbooking: boolean;
-}
-
-export interface ScenarioMetrics {
-  noShowRate: number; // 0..1
-  utilisation: number; // 0..1
-  unusedHours: number;
-  unservedRequests: number;
-  meanWaitMinutes: number;
-}
-
-export interface ScenarioRun {
-  id: number;
-  number: number;
-  createdAt: string;
-  createdBy: number;
-  createdByName?: string;
-  assumptions: ScenarioAssumptions;
-  baselineAssumptions: ScenarioAssumptions;
-  baseline: ScenarioMetrics;
-  result: ScenarioMetrics;
-  baselinePeriod: string;
-  data: string;
-}
-
 /* ------------------------------------------------------------------ views */
 
 export interface SessionUser {
@@ -355,12 +325,6 @@ export interface FollowUpView {
   appointment: AppointmentView;
 }
 
-export interface RemindersView {
-  date: string;
-  stats: { queued: number; sent: number; failed: number; coverage: number };
-  rows: { id: number; patientCode: string; appointmentId: number; channel: Channel; sendAt: string; appointmentAt: string; status: ReminderStatus }[];
-}
-
 export interface CalendarBlock {
   id: number;
   day: string;
@@ -409,47 +373,6 @@ export interface LeaveConflicts {
   }[];
 }
 
-export interface KpiValues {
-  eligible: number;
-  scheduled: number;
-  noShowRate: number;
-  utilisation: number;
-  unusedHours: number;
-  cancellationRate: number;
-  medianLeadDays: number;
-  averageDelayMinutes: number;
-}
-
-export interface KpiResponse {
-  periodLabel: string;
-  from: string;
-  to: string;
-  clinics: number[];
-  service: string;
-  totals: KpiValues;
-  perClinic: { clinicId: number; name: string; shortName: string; kpi: KpiValues }[];
-  byWeekday: { weekday: string; rate: number; eligible: number }[];
-  byMonth: { month: string; label: string; rates: Record<number, number | null> }[];
-}
-
-export interface BreakdownResponse {
-  periodLabel: string;
-  from: string;
-  to: string;
-  clinicId: number;
-  clinicName: string;
-  service: string;
-  totals: KpiValues & { appointments: number };
-  byProvider: { providerId: number; code: string; appointments: number; noShowRate: number; utilisation: number; unusedHours: number }[];
-  byLead: { band: string; share: number; rate: number; eligible: number }[];
-}
-
-export interface ScenarioBaseline {
-  assumptions: ScenarioAssumptions;
-  metrics: ScenarioMetrics;
-  periodLabel: string;
-}
-
 export interface SessionsView {
   date: string;
   provider: { id: number; code: string; discipline: string };
@@ -478,12 +401,4 @@ export interface PermissionRow {
 
 export interface AuditView extends AuditEvent {
   userName: string;
-}
-
-export interface SettingsChange {
-  at: string;
-  by: string;
-  label: string;
-  from: string;
-  to: string;
 }

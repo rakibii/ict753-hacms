@@ -1,7 +1,6 @@
 "use client";
 
 /* Screen 16 · Services and slot capacity. GET, POST, PATCH /services; PATCH /clinics/{id}/hours. */
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { IconInfo } from "@/components/icons";
 import { Callout, Card, CardTitle, Field, Loader, PageHeader, Pill } from "@/components/ui";
@@ -99,9 +98,7 @@ function ServiceForm({ service, clinicId, providers, onDone }: { service: Servic
       ) : null}
       <div className="callout callout-warn" style={{ fontSize: 13.5 }}>
         <IconInfo size={16} />
-        <p>
-          Appointments already booked keep their original length. Run the change in <Link href="/capacity">Capacity planning</Link> first to see its effect.
-        </p>
+        <p>Appointments already booked keep their original length.</p>
       </div>
       <div className="actions">
         <button type="button" className="btn btn-primary btn-grow" onClick={save} disabled={pending}>
@@ -171,7 +168,7 @@ function HoursForm({ clinic, onSaved }: { clinic: ClinicView; onSaved: (m: strin
         </p>
       ) : null}
       <p className="muted" style={{ fontSize: 12.5, margin: "0 0 16px" }}>
-        Held slots show on the calendar and cannot be booked ahead. Overbooking is never applied to live bookings; test it in <Link href="/capacity">Capacity planning</Link>.
+        Held slots show on the calendar and cannot be booked ahead. Overbooking is never applied to live bookings.
       </p>
       <button type="button" className="btn btn-secondary btn-sm" onClick={save} disabled={pending}>
         {pending ? "Saving…" : "Save hours"}

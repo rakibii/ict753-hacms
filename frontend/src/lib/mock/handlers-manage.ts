@@ -1,15 +1,12 @@
 /**
  * Mock API: clinic manager workflows — services and clinic hours, rosters and
- * leave (acceptance scenario 2), analytics (scenario 4) and capacity planning
- * (scenario 5).
+ * leave (acceptance scenario 2).
  */
-import type { BreakdownResponse, KpiResponse, LeaveConflicts, LeaveDecision, LeaveResult, RosterDay, RosterView, ScenarioAssumptions, ScenarioRun } from "../types";
+import type { LeaveConflicts, LeaveDecision, LeaveResult, RosterDay, RosterView } from "../types";
 import { fmtTime } from "../format";
 import { HOUR, addDaysKey, dayKey, hmToMinutes, minutesOfDay, overlaps, startOfWeekKey } from "../time";
 import { HttpError, addEvent, addFollowUp, audit, bool, fail, num, requirePerm, str, withdrawReminder, type Ctx, type Handler } from "./core";
-import { clinicOf, findOverlap, invalidate, memo, providerOf, rosteredMinutes, serviceMinutes, serviceOf, slotProblem, toView } from "./domain";
-import { collect, kpiValues, noShowByLead, noShowByMonth, noShowByWeekday, periodRange } from "./kpi";
-import { baselineStats, describeAssumptions, runModel } from "./scenario";
+import { clinicOf, findOverlap, invalidate, providerOf, rosteredMinutes, serviceMinutes, serviceOf, slotProblem, toView } from "./domain";
 
 const todayKey = (ctx: Ctx) => dayKey(new Date(ctx.nowMs));
 const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -366,201 +363,6 @@ const applyLeave: Handler = (ctx, p, req) => {
   return { leave, applied: conflicts.length };
 };
 
-/* ------------------------------------------------------------------ analytics */
-
-function parseClinics(ctx: Ctx, raw: string | null): number[] {
-  const ids = (raw ?? "")
-    .split(",")
-    .map(Number)
-    .filter((id) => ctx.db.clinics.some((c) => c.id === id));
-  return ids.length ? [...new Set(ids)].sort() : ctx.db.clinics.map((c) => c.id);
-}
-
-function kpis(ctx: Ctx, clinics: number[], service: string, period: string): KpiResponse {
-  const db = ctx.db;
-  const { from, to, label } = periodRange(todayKey(ctx), period);
-  const data = collect(db, { clinics, service, from, to });
-  return {
-    periodLabel: label,
-    from,
-    to,
-    clinics,
-    service,
-    totals: kpiValues(data.records, data.avail),
-    perClinic: clinics.map((id) => {
-      const c = clinicOf(db, id);
-      const one = collect(db, { clinics: [id], service, from, to });
-      return { clinicId: id, name: c.name, shortName: c.shortName, kpi: kpiValues(one.records, one.avail) };
-    }),
-    byWeekday: noShowByWeekday(data.records),
-    byMonth: noShowByMonth(data.records, clinics),
-  };
-}
-
-const getKpis: Handler = (ctx, _p, req) => {
-  requirePerm(ctx, "analytics:read", {}, "kpis", req.query.get("clinics") ?? "all");
-  const clinics = parseClinics(ctx, req.query.get("clinics"));
-  const service = req.query.get("service") || "all";
-  const period = req.query.get("period") || "12m";
-  return memo(ctx.db, `kpis:${clinics}:${service}:${period}:${todayKey(ctx)}`, () => kpis(ctx, clinics, service, period));
-};
-
-const getBreakdown: Handler = (ctx, _p, req) => {
-  requirePerm(ctx, "analytics:read", {}, "kpis", req.query.get("clinic") ?? "own");
-  const db = ctx.db;
-  const clinicId = Number(req.query.get("clinic") || ctx.user.clinicId || 1);
-  const clinic = db.clinics.find((c) => c.id === clinicId);
-  if (!clinic) fail(404, "That clinic does not exist.");
-  const service = req.query.get("service") || "all";
-  const { from, to, label } = periodRange(todayKey(ctx), req.query.get("period") || "12m");
-  return memo(db, `breakdown:${clinicId}:${service}:${from}:${to}`, () => {
-    const data = collect(db, { clinics: [clinicId], service, from, to });
-    const totals = kpiValues(data.records, data.avail);
-    const result: BreakdownResponse = {
-      periodLabel: label,
-      from,
-      to,
-      clinicId,
-      clinicName: clinic.name,
-      service,
-      totals: { ...totals, appointments: totals.eligible },
-      byProvider: db.providers
-        .filter((x) => x.clinicId === clinicId)
-        .map((x) => {
-          const one = collect(db, { clinics: [clinicId], service, from, to, providerId: x.id });
-          const k = kpiValues(one.records, one.avail);
-          return { providerId: x.id, code: x.code, appointments: k.eligible, noShowRate: k.noShowRate, utilisation: k.utilisation, unusedHours: k.unusedHours };
-        })
-        .filter((r) => r.appointments > 0),
-      byLead: noShowByLead(data.records),
-    };
-    return result;
-  });
-};
-
-function csvCell(v: string | number): string {
-  const s = String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
-
-export function toCsv(rows: (string | number)[][]): string {
-  return rows.map((r) => r.map(csvCell).join(",")).join("\n") + "\n";
-}
-
-const exportKpis: Handler = (ctx, _p, req) => {
-  requirePerm(ctx, "analytics:read", {}, "kpis", "export");
-  const clinics = parseClinics(ctx, req.query.get("clinics"));
-  const service = req.query.get("service") || "all";
-  const k = kpis(ctx, clinics, service, req.query.get("period") || "12m");
-  const pct = (v: number) => (v * 100).toFixed(2);
-  const header = ["clinic", "eligible_appointments", "no_show_rate_pct", "utilisation_pct", "unused_hours", "cancellation_rate_pct", "median_lead_days", "average_delay_minutes"];
-  const row = (name: string, v: KpiResponse["totals"]) => [
-    name,
-    v.eligible,
-    pct(v.noShowRate),
-    pct(v.utilisation),
-    Math.round(v.unusedHours),
-    pct(v.cancellationRate),
-    v.medianLeadDays.toFixed(1),
-    v.averageDelayMinutes.toFixed(1),
-  ];
-  const csv = toCsv([
-    [`# HACMS KPI export · ${k.periodLabel} (${k.from} to ${k.to}, end exclusive) · service: ${service} · synthetic data`],
-    header,
-    ...k.perClinic.map((c) => row(c.name, c.kpi)),
-    row("All selected clinics", k.totals),
-  ]);
-  audit(ctx, { action: "analytics:export", entity: "kpis", entityId: clinics.join(","), outcome: "allowed", clinicId: null });
-  return { __text: csv };
-};
-
-/* ------------------------------------------------------------------ scenarios */
-
-function withName(ctx: Ctx, run: ScenarioRun): ScenarioRun {
-  return { ...run, createdByName: ctx.db.users.find((u) => u.id === run.createdBy)?.name ?? "Unknown user" };
-}
-
-const getBaseline: Handler = (ctx) => {
-  requirePerm(ctx, "scenario:run", {}, "scenario", null);
-  const b = memo(ctx.db, "baseline", () => baselineStats(ctx.db));
-  return { assumptions: b.assumptions, metrics: b.metrics, periodLabel: b.periodLabel };
-};
-
-const runScenario: Handler = (ctx, _p, req) => {
-  requirePerm(ctx, "scenario:run", {}, "scenario", null);
-  const db = ctx.db;
-  const b = baselineStats(db);
-  const coverage = num(req.body.reminderCoverage, "Reminder coverage");
-  const review = num(req.body.reviewMinutes, "Review length");
-  const walkIn = num(req.body.walkInSlots, "Walk-in slots");
-  if (coverage < 0 || coverage > 1) fail(422, "Reminder coverage must be between 0% and 100%.");
-  if (review < 10 || review > 30 || review % 5) fail(422, "Review length must be 10 to 30 minutes, in steps of 5.");
-  if (walkIn < 0 || walkIn > 10) fail(422, "Walk-in slots must be between 0 and 10 a day.");
-  const assumptions: ScenarioAssumptions = {
-    reminderCoverage: Math.round(coverage * 100) / 100,
-    reviewMinutes: review,
-    walkInSlots: walkIn,
-    overbooking: bool(req.body.overbooking),
-  };
-  const run: ScenarioRun = {
-    id: ++db.seq.scenario,
-    number: db.seq.scenario,
-    createdAt: ctx.nowIso,
-    createdBy: ctx.user.id,
-    assumptions,
-    baselineAssumptions: b.assumptions,
-    baseline: b.metrics,
-    result: runModel(b, assumptions),
-    baselinePeriod: b.periodLabel,
-    data: "Synthetic, fixed random seed",
-  };
-  db.scenarios.push(run);
-  audit(ctx, {
-    action: "scenario:run",
-    entity: "scenario",
-    entityId: `#${run.number}`,
-    outcome: "allowed",
-    clinicId: null,
-    detail: { assumptions: describeAssumptions(assumptions, b.assumptions) },
-  });
-  return { __status: 201, body: withName(ctx, run) };
-};
-
-const listScenarios: Handler = (ctx) => {
-  requirePerm(ctx, "scenario:run", {}, "scenario", null);
-  return [...ctx.db.scenarios].sort((a, b) => b.number - a.number).map((r) => withName(ctx, r));
-};
-
-const getScenario: Handler = (ctx, p) => {
-  requirePerm(ctx, "scenario:run", {}, "scenario", p.id);
-  const run = ctx.db.scenarios.find((r) => r.id === Number(p.id));
-  if (!run) fail(404, "That scenario run does not exist.");
-  return withName(ctx, run);
-};
-
-const exportScenario: Handler = (ctx, p) => {
-  requirePerm(ctx, "scenario:run", {}, "scenario", p.id);
-  const run = ctx.db.scenarios.find((r) => r.id === Number(p.id));
-  if (!run) fail(404, "That scenario run does not exist.");
-  const m = (k: keyof ScenarioRun["result"], scale = 1, digits = 1) => [(run.baseline[k] * scale).toFixed(digits), (run.result[k] * scale).toFixed(digits)];
-  const csv = toCsv([
-    [`# HACMS scenario run #${run.number} · ${run.createdAt} · ESTIMATE, not a measured outcome · baseline ${run.baselinePeriod}`],
-    ["assumption", "baseline", "scenario"],
-    ["reminder_coverage_pct", Math.round(run.baselineAssumptions.reminderCoverage * 100), Math.round(run.assumptions.reminderCoverage * 100)],
-    ["review_minutes", run.baselineAssumptions.reviewMinutes, run.assumptions.reviewMinutes],
-    ["walk_in_slots_per_day", run.baselineAssumptions.walkInSlots, run.assumptions.walkInSlots],
-    ["simulated_overbooking", "off", run.assumptions.overbooking ? "on" : "off"],
-    [],
-    ["measure", "baseline", "scenario"],
-    ["no_show_rate_pct", ...m("noShowRate", 100)],
-    ["utilisation_pct", ...m("utilisation", 100)],
-    ["unused_hours", ...m("unusedHours", 1, 0)],
-    ["unserved_requests_14_days", ...m("unservedRequests", 1, 0)],
-    ["mean_wait_minutes", ...m("meanWaitMinutes", 1, 1)],
-  ]);
-  return { __text: csv };
-};
-
 export const MANAGE_ROUTES: [string, string, Handler][] = [
   ["PATCH", "/services/:id", updateService],
   ["POST", "/services", createService],
@@ -570,12 +372,4 @@ export const MANAGE_ROUTES: [string, string, Handler][] = [
   ["POST", "/providers/:id/leave", addLeave],
   ["GET", "/leave/:id/conflicts", getLeaveConflicts],
   ["POST", "/leave/:id/apply", applyLeave],
-  ["GET", "/kpis", getKpis],
-  ["GET", "/kpis/breakdown", getBreakdown],
-  ["GET", "/kpis/export.csv", exportKpis],
-  ["GET", "/scenarios/baseline", getBaseline],
-  ["POST", "/scenarios", runScenario],
-  ["GET", "/scenarios", listScenarios],
-  ["GET", "/scenarios/:id", getScenario],
-  ["GET", "/scenarios/:id/export.csv", exportScenario],
 ];
