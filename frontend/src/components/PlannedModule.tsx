@@ -14,11 +14,6 @@ export function PlannedModule({ id }: { id: keyof typeof PLANNED }) {
         eyebrow="Not in this build"
         title={m.title}
         sub="Scheduled for Weeks 9–10 in the project plan"
-        actions={
-          <ButtonLink href="/progress" variant="white">
-            Build progress
-          </ButtonLink>
-        }
       />
       <div className="grid-main">
         <Card>

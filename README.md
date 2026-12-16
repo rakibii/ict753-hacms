@@ -13,8 +13,7 @@ for testing reminder and capacity policies before they are applied.
 ## This branch: a progress build
 
 This branch is a progress build for demonstration. It runs end to end on localhost with the core modules. The modules
-not in it are marked *Planned* in the side menu, and each opens its design. **Build progress** in the side menu shows
-this table inside the app.
+not in it are marked *Planned* in the side menu, and each opens its design.
 
 | Module | In this build | Not in this build |
 |---|---|---|
@@ -260,7 +259,7 @@ backend/
   migrations/  Alembic environment that runs the SQL migrations in order
   tests/       rule tests and integration tests for acceptance scenarios 1, 2, 3 and 6
 frontend/
-  src/         Next.js web interface and the mock API (src/lib/milestone.ts lists what is in this build)
+  src/         Next.js web interface and the mock API (src/lib/milestone.ts lists the planned modules)
   tests/       business-rule tests for the mock API (Vitest)
   prototype/   earlier operational dashboard prototype (opens from disk)
 database/

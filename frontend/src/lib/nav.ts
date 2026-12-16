@@ -35,11 +35,9 @@ const MANAGER: NavItem[] = [
   { href: "/capacity", label: "Capacity planning", planned: true },
 ];
 
-const PROJECT: NavGroup = { label: "Project", items: [{ href: "/progress", label: "Build progress" }] };
-
 export const NAV: Record<Role, NavGroup[]> = {
-  reception: [{ items: DESK }, PROJECT],
-  clinic_manager: [{ items: DESK }, { label: "Manager", items: MANAGER }, PROJECT],
+  reception: [{ items: DESK }],
+  clinic_manager: [{ items: DESK }, { label: "Manager", items: MANAGER }],
   provider: [
     {
       items: [
@@ -47,7 +45,6 @@ export const NAV: Record<Role, NavGroup[]> = {
         { href: "/calendar", label: "Calendar" },
       ],
     },
-    PROJECT,
   ],
   administrator: [
     {
@@ -60,7 +57,6 @@ export const NAV: Record<Role, NavGroup[]> = {
         { href: "/analytics", label: "Analytics", planned: true },
       ],
     },
-    PROJECT,
   ],
 };
 

@@ -1,58 +1,8 @@
 /**
- * What this build contains. The side menu, the Build progress page and the
- * pages of the modules left out all read this file, so they agree.
- *
- * Weeks and work packages follow Table 7 of the Assessment 2 proposal; the admin
- * editing screens have no work package of their own there and are grouped with WP7.
+ * The modules that are not in this build: what each will do, and its design.
+ * The weeks on their pages follow Table 7 of the Assessment 2 proposal, where
+ * they are work package WP7.
  */
-
-export type ModuleState = "in" | "part" | "out";
-
-export interface ModuleProgress {
-  name: string;
-  state: ModuleState;
-  here?: string;
-  next?: string;
-}
-
-export const MODULES: ModuleProgress[] = [
-  { name: "Appointment booking", state: "in", here: "Find a patient, book, reschedule, cancel and check in. A double booking is refused." },
-  { name: "Availability and scheduling", state: "in", here: "Calendar, rosters, leave over booked appointments, services and clinic hours." },
-  { name: "Attendance and outcomes", state: "in", here: "Attended, no-show and late-cancelled, an append-only status history and the follow-up list." },
-  { name: "Operational dashboard", state: "in", here: "Today's queue, unused slots, capacity at risk and follow-ups." },
-  { name: "Sign-in and shared screens", state: "in", here: "Sign-in by role, Access denied, and the empty, loading and error states." },
-  {
-    name: "Administration and audit",
-    state: "part",
-    here: "Accounts list, permission matrix and audit log.",
-    next: "Adding and editing accounts, clinics and providers, policy settings.",
-  },
-  {
-    name: "Reminder workflow",
-    state: "part",
-    here: "A simulated reminder is queued, moved or withdrawn with its booking.",
-    next: "The queue screen, simulated sending and retries.",
-  },
-  { name: "Management analytics", state: "out", next: "No-show and utilisation by clinic, service, provider and period." },
-  { name: "Capacity planning", state: "out", next: "What-if scenarios compared with the baseline, and saved runs." },
-];
-
-/** The six acceptance scenarios of the Project 03 brief. */
-export const SCENARIOS: { n: number; text: string; here: boolean }[] = [
-  { n: 1, text: "A second booking for the same slot is refused and nothing is saved.", here: true },
-  { n: 2, text: "Leave over booked appointments is flagged for a decision, never silently deleted.", here: true },
-  { n: 3, text: "A no-show updates the dashboard and the status history together.", here: true },
-  { n: 4, text: "Two clinics are compared on the same no-show and utilisation definitions.", here: false },
-  { n: 5, text: "A reminder-policy scenario is compared with the baseline and saved.", here: false },
-  { n: 6, text: "An edit to another clinic's appointment is denied and logged.", here: true },
-];
-
-export const NEXT_STEPS: { weeks: string; wp: string; text: string }[] = [
-  { weeks: "Weeks 8–10", wp: "WP8", text: "Test plan, testing and fixes." },
-  { weeks: "Weeks 9–10", wp: "WP7", text: "Reminder queue, management analytics, capacity planning and the admin editing screens." },
-  { weeks: "Weeks 10–11", wp: "WP9", text: "Final report and handover guide." },
-  { weeks: "Weeks 11–12", wp: "WP10", text: "Presentation and live demonstration." },
-];
 
 /* ------------------------------------------------------------------ modules left out of this build */
 

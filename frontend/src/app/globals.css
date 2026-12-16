@@ -532,7 +532,7 @@ textarea {
 
 /* ------------------------------------------------------------------ stat tiles */
 
-/* Build progress and the pages of planned modules. */
+/* The pages of planned modules. */
 .design-preview {
   display: block;
   width: 100%;
@@ -547,22 +547,6 @@ textarea {
 }
 .plain-list li + li {
   margin-top: 8px;
-}
-.next-steps {
-  margin: 0;
-}
-.next-steps > div + div {
-  margin-top: 16px;
-}
-.next-steps dt {
-  color: var(--ground);
-  font-weight: 600;
-  font-size: 13.5px;
-}
-.next-steps dd {
-  margin: 3px 0 0;
-  color: var(--dark-text);
-  line-height: 1.55;
 }
 
 .stat {

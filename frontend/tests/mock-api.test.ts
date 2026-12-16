@@ -6,7 +6,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { handle } from "@/lib/mock/server";
 import { _resetCacheForTests, loadDb } from "@/lib/mock/state";
-import { MODULES, SCENARIOS } from "@/lib/milestone";
+import { PLANNED } from "@/lib/milestone";
+import { NAV } from "@/lib/nav";
 import { DEMO_PASSWORD } from "@/lib/mock/reference";
 import { HOUR, MINUTE, dayKey, setNow } from "@/lib/time";
 import type { AppointmentView, BookingResult, DashboardToday, LeaveConflicts, LeaveResult, SlotsResponse } from "@/lib/types";
@@ -271,9 +272,8 @@ describe("the modules in this build", () => {
     }
   });
 
-  it("says what works now and what is still to come", () => {
-    expect(SCENARIOS.filter((x) => x.here).map((x) => x.n)).toEqual([1, 2, 3, 6]);
-    expect(MODULES.every((m) => (m.state === "out" ? !m.here : Boolean(m.here)))).toBe(true);
-    expect(MODULES.every((m) => (m.state === "in" ? !m.next : Boolean(m.next)))).toBe(true);
+  it("marks their menu items as planned", () => {
+    const planned = Object.values(NAV).flatMap((groups) => groups.flatMap((g) => g.items.filter((i) => i.planned).map((i) => i.href.split("/").pop())));
+    expect([...new Set(planned)].sort()).toEqual(Object.keys(PLANNED).sort());
   });
 });
