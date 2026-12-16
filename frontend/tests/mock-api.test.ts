@@ -272,8 +272,8 @@ describe("the modules in this build", () => {
     }
   });
 
-  it("marks their menu items as planned", () => {
-    const planned = Object.values(NAV).flatMap((groups) => groups.flatMap((g) => g.items.filter((i) => i.planned).map((i) => i.href.split("/").pop())));
-    expect([...new Set(planned)].sort()).toEqual(Object.keys(PLANNED).sort());
+  it("can all be opened from a menu, to see their design", () => {
+    const pages = Object.values(NAV).flatMap((groups) => groups.flatMap((g) => g.items.map((i) => i.href.split("/").pop())));
+    for (const id of Object.keys(PLANNED)) expect(pages).toContain(id);
   });
 });

@@ -13,7 +13,7 @@ for testing reminder and capacity policies before they are applied.
 ## This branch: a progress build
 
 This branch is a progress build for demonstration. It runs end to end on localhost with the core modules. The modules
-not in it are marked *Planned* in the side menu, and each opens its design.
+not in it open a page with their design from the side menu.
 
 | Module | In this build | Not in this build |
 |---|---|---|

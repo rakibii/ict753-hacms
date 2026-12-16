@@ -196,24 +196,6 @@ textarea {
   font-weight: 500;
 }
 
-/* Menu items of modules that are not in this build. */
-.nav-link.planned {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 6px;
-  padding-right: 8px;
-  white-space: nowrap;
-}
-.nav-tag {
-  font-size: 10.5px;
-  font-weight: 400;
-  color: var(--amber-light);
-}
-.nav-link[aria-current="page"] .nav-tag {
-  color: #fff;
-}
-
 .nav-section {
   margin: 18px 0 7px;
   padding: 0 12px;

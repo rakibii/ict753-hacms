@@ -3,15 +3,14 @@
  * together; in code the menu is filtered by role (screen inventory,
  * decision 4). Hiding an item is convenience only: the API still checks.
  *
- * Items marked planned belong to modules that are not in this build; they
- * open a page with the design and what is still to come.
+ * Items of modules that are not in this build (lib/milestone.ts) open a page
+ * that says so, with the design and what is still to come.
  */
 import type { Role } from "./types";
 
 export interface NavItem {
   href: string;
   label: string;
-  planned?: boolean;
 }
 
 export interface NavGroup {
@@ -25,14 +24,14 @@ const DESK: NavItem[] = [
   { href: "/bookings/new", label: "New booking" },
   { href: "/patients", label: "Patients" },
   { href: "/attendance", label: "Attendance" },
-  { href: "/reminders", label: "Reminders", planned: true },
+  { href: "/reminders", label: "Reminders" },
 ];
 
 const MANAGER: NavItem[] = [
-  { href: "/analytics", label: "Analytics", planned: true },
+  { href: "/analytics", label: "Analytics" },
   { href: "/rosters", label: "Rosters" },
   { href: "/services", label: "Services" },
-  { href: "/capacity", label: "Capacity planning", planned: true },
+  { href: "/capacity", label: "Capacity planning" },
 ];
 
 export const NAV: Record<Role, NavGroup[]> = {
@@ -50,11 +49,11 @@ export const NAV: Record<Role, NavGroup[]> = {
     {
       items: [
         { href: "/admin/users", label: "Users and roles" },
-        { href: "/admin/clinics", label: "Clinics and providers", planned: true },
-        { href: "/admin/settings", label: "Policy settings", planned: true },
+        { href: "/admin/clinics", label: "Clinics and providers" },
+        { href: "/admin/settings", label: "Policy settings" },
         { href: "/admin/audit", label: "Audit log" },
-        { href: "/reminders", label: "Reminders", planned: true },
-        { href: "/analytics", label: "Analytics", planned: true },
+        { href: "/reminders", label: "Reminders" },
+        { href: "/analytics", label: "Analytics" },
       ],
     },
   ],

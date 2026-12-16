@@ -3,8 +3,8 @@
 The web interface for HACMS, built with React (Next.js 16) and TypeScript from the UI/UX canvas
 ([docs/design/ui-ux](../docs/design/ui-ux/README.md)), as set out in the Assessment 2 proposal.
 
-> **Progress build.** The screens that are not in it are marked *Planned* in the side menu where they have an item, and
-> open a page with their design (`src/lib/milestone.ts`). Chart.js arrives with the analytics screens.
+> **Progress build.** The menu items of screens that are not in it open a page with their design
+> (`src/lib/milestone.ts`). Chart.js arrives with the analytics screens.
 
 It runs in two modes. **Live** (`NEXT_PUBLIC_API_MODE=live`) sends every request to the FastAPI service in
 [backend/](../backend/README.md), on PostgreSQL. **Mock** (the default when you run this folder on its own) answers

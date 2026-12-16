@@ -8,7 +8,6 @@ import { Card, Dark, Loader, PageHeader, Pill } from "@/components/ui";
 import { qs } from "@/lib/api/client";
 import { ROLE_LABEL } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
-import { PLANNED_PERMISSIONS } from "@/lib/milestone";
 import { eyebrowFor, useUser } from "@/lib/session";
 import type { PermissionRow, Role, UserView } from "@/lib/types";
 
@@ -108,7 +107,6 @@ export default function UsersPage() {
                       <tr key={r.permission}>
                         <td title={r.permission}>
                           {r.label}
-                          {PLANNED_PERMISSIONS.has(r.permission) ? <span className="muted nowrap"> · planned</span> : null}
                         </td>
                         {ROLE_COLS.map((c) => (
                           <td key={c.role}>

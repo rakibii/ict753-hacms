@@ -147,11 +147,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`nav-link${item.planned ? " planned" : ""}`}
+                    className="nav-link"
                     aria-current={active === item.href ? "page" : undefined}
                   >
                     {item.label}
-                    {item.planned ? <span className="nav-tag">Planned</span> : null}
                   </Link>
                 ))}
               </div>

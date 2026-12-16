@@ -63,6 +63,3 @@ export const PLANNED: Record<"reminders" | "analytics" | "capacity" | "clinics" 
     design: { src: "/design/settings.png", width: 1020, height: 1198 },
   },
 };
-
-/** Permissions in the matrix whose screens are not in this build. */
-export const PLANNED_PERMISSIONS = new Set(["analytics:read", "scenario:run", "masterdata:manage", "settings:manage"]);
