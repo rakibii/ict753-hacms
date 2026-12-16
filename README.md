@@ -33,13 +33,23 @@ The reminder queue, analytics and capacity planning are work package WP7 in the 
 admin editing screens are grouped with them. The database schema and the seed data are complete. Sections 1 to 12
 describe the whole project, not only this build.
 
+**Start it** with one line in Terminal on a Mac or Linux. It copies this branch into your home folder, starts it and
+opens the browser. Nothing has to be installed first: without Node.js the launcher downloads its own copy, and without
+PostgreSQL it runs the mock version (section 13).
+
+```bash
+curl -fsSL https://github.com/rakibii/ict753-hacms/archive/refs/heads/milestone/70-percent.tar.gz | tar xz -C ~ && bash ~/ict753-hacms-milestone-70-percent/scripts/start.sh
+```
+
+Next time, double-click **Start HACMS.command** in that folder. To work on the code, clone it instead:
+
 ```bash
 git clone -b milestone/70-percent https://github.com/rakibii/ict753-hacms.git hacms-70
 cd hacms-70
-scripts/start.sh          # or: scripts/start.sh mock   (Node.js only, no database)
+scripts/start.sh          # or: scripts/start.sh mock   (no database)
 ```
 
-Then open http://localhost:3000 and sign in as `dana.whitfield@example.test` with the password `hacms-demo`.
+The site is at http://localhost:3000. Sign in as `dana.whitfield@example.test` with the password `hacms-demo`.
 
 ---
 
@@ -197,8 +207,9 @@ and native mobile apps.
 ## 13. Running it
 
 **On a Mac or Linux**, one command starts PostgreSQL, the FastAPI service and the web interface. It uses Docker
-Desktop if it is running, otherwise a local PostgreSQL 15+ (Postgres.app or Homebrew) with Python 3.11+ and
-Node.js 20.9+:
+Desktop if it is running, otherwise a local PostgreSQL 15+ (Postgres.app or Homebrew) with Python 3.11+. The web
+interface runs on Node.js 20.9+; if there is none, the launcher downloads the official build from nodejs.org into
+`.tools/`, checks it, and uses it only for this folder:
 
 ```bash
 scripts/start.sh            # or: scripts/start.sh docker | native
@@ -211,12 +222,12 @@ The launcher creates `.env` with a random `API_SECRET_KEY`, applies the migratio
 the API on http://localhost:8000 (documentation at `/docs`) and the web interface on http://localhost:3000, and opens
 the browser. The sign-in page lists every demonstration account. Press Ctrl+C to stop.
 
-**The web interface on its own**, on its built-in mock API (Node.js only, no database). The screens, rules and sample
-data are the same, kept in the browser:
+**The web interface on its own**, on its built-in mock API, with no database and nothing to install. The screens, rules
+and sample data are the same, kept in the browser:
 
 ```bash
 scripts/start.sh mock
-cd frontend && npm ci && npm run dev    # the same thing by hand, on any platform including Windows
+cd frontend && npm ci && npm run dev    # the same by hand, with Node.js 20.9+, on any platform including Windows
 ```
 
 **With Docker Compose directly** (any platform, including Windows):

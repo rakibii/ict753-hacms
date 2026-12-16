@@ -2,11 +2,14 @@
 # HACMS launcher for macOS and Linux (70% milestone build).
 #
 #   scripts/start.sh            the whole system: Docker if it is running, otherwise a local PostgreSQL
-#                               (with Homebrew, it offers to install PostgreSQL, Python and Node if missing).
-#                               Without PostgreSQL or Python it runs the mock version, which needs Node only.
+#                               (with Homebrew, it offers to install PostgreSQL and Python if missing).
+#                               Without PostgreSQL or Python it runs the mock version.
 #   scripts/start.sh docker     PostgreSQL, API and web interface in Docker (Docker Desktop)
-#   scripts/start.sh native     local PostgreSQL 15+ (Postgres.app or Homebrew), Python 3.11+, Node 20.9+
-#   scripts/start.sh mock       only the web interface, on its built-in mock API (needs Node only)
+#   scripts/start.sh native     local PostgreSQL 15+ (Postgres.app or Homebrew) and Python 3.11+
+#   scripts/start.sh mock       only the web interface, on its built-in mock API (nothing to install)
+#
+# The web interface runs on Node.js 20.9+. If the computer has none, the launcher downloads the official
+# build from nodejs.org into .tools/node, checks it, and uses it for this folder only.
 #
 # Then open http://localhost:3000 (the script opens it for you). Press Ctrl+C to stop.
 #
@@ -21,6 +24,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MODE="${1:-auto}"
 WEB_URL="http://localhost:3000"
 API_URL="http://localhost:8000"
+NODE_DIST="${HACMS_NODE_DIST:-https://nodejs.org/dist/latest-v22.x}"
 
 say()  { printf '\n\033[1m%s\033[0m\n' "$*"; }
 note() { printf '  %s\n' "$*"; }
@@ -118,14 +122,44 @@ node_ok() {
   [ "$major" -gt 20 ] || { [ "$major" -eq 20 ] && [ "$minor" -ge 9 ]; }
 }
 
+checksum_ok() {  # $1 = SHA-256, $2 = file
+  if command -v shasum >/dev/null; then found="$(shasum -a 256 "$2")"; else found="$(sha256sum "$2")"; fi
+  [ "${found%% *}" = "$1" ]
+}
+
+download_node() {  # the official Node.js build for this computer, into .tools/node
+  case "$(uname -s) $(uname -m)" in
+    "Darwin arm64") build=darwin-arm64 ;;
+    "Darwin x86_64") build=darwin-x64 ;;
+    "Linux x86_64") build=linux-x64 ;;
+    "Linux aarch64") build=linux-arm64 ;;
+    *) return 1 ;;
+  esac
+  say "Downloading Node.js into this folder, about 50 MB (this computer has none, or an old one)"
+  listed="$(curl -fsSL "$NODE_DIST/SHASUMS256.txt" | grep -e "-$build\.tar\.gz\$")" || return 1
+  archive="$ROOT/.tools/${listed##* }"
+  rm -rf "${ROOT:?}/.tools" && mkdir -p "$ROOT/.tools/node" || return 1
+  curl -fL --progress-bar -o "$archive" "$NODE_DIST/${listed##* }" || return 1
+  checksum_ok "${listed%% *}" "$archive" || { note "The download is damaged: its checksum is wrong."; rm -rf "${ROOT:?}/.tools"; return 1; }
+  tar xzf "$archive" -C "$ROOT/.tools/node" --strip-components 1 || { rm -rf "${ROOT:?}/.tools"; return 1; }
+  rm -f "$archive"
+}
+
+need_node() {
+  node_ok && return 0
+  [ -x "$ROOT/.tools/node/bin/node" ] || download_node || return 1
+  PATH="$ROOT/.tools/node/bin:$PATH"; export PATH
+  node_ok
+}
+
 frontend_ready() {
-  node_ok || brew_install node "Node.js 20.9 or later is needed for the web interface." \
-    || fail "Node.js 20.9 or later is needed for the web interface: https://nodejs.org (choose the LTS version)."
-  node_ok || fail "Node.js 20.9 or later is needed for the web interface: https://nodejs.org (choose the LTS version)."
+  need_node || fail "Node.js 20.9 or later is needed for the web interface, and it could not be downloaded.
+  Check the internet connection, or install the LTS version from https://nodejs.org, then start again."
   cd "$ROOT/frontend" || exit 1
-  if [ ! -d node_modules ] || [ package-lock.json -nt node_modules ]; then
+  # npm writes this file last, so an install that was interrupted is done again.
+  if [ ! -f node_modules/.package-lock.json ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then
     say "Installing the web interface's packages (first run takes a minute)"
-    npm ci --no-audit --no-fund || fail "npm ci failed."
+    npm ci --no-audit --no-fund --no-update-notifier || fail "npm ci failed."
   fi
 }
 
@@ -160,7 +194,10 @@ run_docker() {
 
 find_python() {
   for py in python3.13 python3.12 python3.11 python3; do
-    if command -v "$py" >/dev/null && "$py" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null; then
+    found="$(command -v "$py")" || continue
+    # Apple's own python3 is older than 3.11, and without its developer tools running it opens an install dialog.
+    [ "$(uname -s)" = Darwin ] && [ "$found" = /usr/bin/python3 ] && continue
+    if "$py" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null; then
       echo "$py"; return 0
     fi
   done

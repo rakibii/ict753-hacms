@@ -3,6 +3,7 @@
 **/.pytest_cache
 **/.venv
 **/.ruff_cache
+.tools
 .git
 frontend
 docs

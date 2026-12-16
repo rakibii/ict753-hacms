@@ -13,6 +13,8 @@ node_modules/
 dist/
 build/
 npm-debug.log*
+# a private copy of Node.js, downloaded by scripts/start.sh
+.tools/
 
 # Environment and secrets
 .env
