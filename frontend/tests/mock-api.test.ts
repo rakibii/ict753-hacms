@@ -1,12 +1,12 @@
 /**
  * Business rules of the mock API, checked against acceptance scenarios 1, 2, 3
  * and 6. The FastAPI service must pass the same checks (backend/tests mirrors
- * several). Scenarios 4 and 5 are not in the 70% milestone build.
+ * several). Scenarios 4 and 5 are not in this build.
  */
 import { beforeEach, describe, expect, it } from "vitest";
 import { handle } from "@/lib/mock/server";
 import { _resetCacheForTests, loadDb } from "@/lib/mock/state";
-import { API_OPERATIONS, MODULES, SCENARIOS, SCREENS_HERE, SCREENS_TOTAL } from "@/lib/milestone";
+import { MODULES, SCENARIOS } from "@/lib/milestone";
 import { DEMO_PASSWORD } from "@/lib/mock/reference";
 import { HOUR, MINUTE, dayKey, setNow } from "@/lib/time";
 import type { AppointmentView, BookingResult, DashboardToday, LeaveConflicts, LeaveResult, SlotsResponse } from "@/lib/types";
@@ -256,7 +256,7 @@ describe("scenario 6: access control", () => {
   });
 });
 
-describe("the 70% milestone build", () => {
+describe("the modules in this build", () => {
   it("does not answer for the modules left out", () => {
     const token = signIn(PRIYA);
     for (const [method, path] of [
@@ -271,10 +271,9 @@ describe("the 70% milestone build", () => {
     }
   });
 
-  it("reports the share of screens and scenarios it contains", () => {
-    expect([SCREENS_HERE, SCREENS_TOTAL]).toEqual([20, 28]);
-    expect(MODULES.every((m) => m.screens[0] <= m.screens[1])).toBe(true);
+  it("says what works now and what is still to come", () => {
     expect(SCENARIOS.filter((x) => x.here).map((x) => x.n)).toEqual([1, 2, 3, 6]);
-    expect(API_OPERATIONS[0]).toBeLessThan(API_OPERATIONS[1]);
+    expect(MODULES.every((m) => (m.state === "out" ? !m.here : Boolean(m.here)))).toBe(true);
+    expect(MODULES.every((m) => (m.state === "in" ? !m.next : Boolean(m.next)))).toBe(true);
   });
 });

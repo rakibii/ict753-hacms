@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# HACMS launcher for macOS and Linux (70% milestone build).
+# HACMS launcher for macOS and Linux.
 #
 #   scripts/start.sh            the whole system: Docker if it is running, otherwise a local PostgreSQL
 #                               (with Homebrew, it offers to install PostgreSQL and Python if missing).

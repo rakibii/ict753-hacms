@@ -6,7 +6,7 @@
  *   no-show rate  = no-shows / eligible
  *
  * The other KPIs come with the management analytics screens, which are not in
- * the 70% milestone build.
+ * this build.
  */
 import { addDaysKey, dayKey } from "../time";
 import { buildHistory } from "./history";

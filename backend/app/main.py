@@ -52,7 +52,7 @@ app = FastAPI(
     version="0.7.0",
     description=(
         "Healthcare Appointment and Capacity Management System, ICT753 Industry Project 03.\n\n"
-        "**70% milestone build:** booking, scheduling, attendance, the dashboard, access control and the audit log. "
+        "**In this build:** booking, scheduling, attendance, the dashboard, access control and the audit log. "
         "The reminder queue, management analytics, capacity planning and the admin editing screens are not in this "
         "build.\n\n"
         "Sign in with `POST /auth/login`, then send the token as `Authorization: Bearer <token>`. "

@@ -10,11 +10,11 @@ for testing reminder and capacity policies before they are applied.
 > real patient data, integrates with no live clinical or practice-management system, and sends no
 > real email or SMS. It offers no clinical recommendations and infers no individual health risk.
 
-## This branch: the 70% milestone build
+## This branch: a progress build
 
-`milestone/70-percent` is a progress build for demonstration. It runs end to end on localhost with the core modules.
-The modules not in it are marked *Planned* in the side menu, and each opens its design. **Build progress** in the
-side menu shows this table inside the app.
+This branch is a progress build for demonstration. It runs end to end on localhost with the core modules. The modules
+not in it are marked *Planned* in the side menu, and each opens its design. **Build progress** in the side menu shows
+this table inside the app.
 
 | Module | In this build | Not in this build |
 |---|---|---|
@@ -28,10 +28,9 @@ side menu shows this table inside the app.
 | Management analytics | | KPI screens, provider and lead-time breakdown, CSV export |
 | Capacity planning | | What-if scenarios and saved runs |
 
-That is 20 of the 28 designed screens (71%), 42 of 62 API operations (68%) and acceptance scenarios 1, 2, 3 and 6.
-The reminder queue, analytics and capacity planning are work package WP7 in the proposal, scheduled for Weeks 9–10; the
-admin editing screens are grouped with them. The database schema and the seed data are complete. Sections 1 to 12
-describe the whole project, not only this build.
+Acceptance scenarios 1, 2, 3 and 6 can be demonstrated. The reminder queue, analytics and capacity planning are work
+package WP7 in the proposal, scheduled for Weeks 9–10; the admin editing screens are grouped with them. The database
+schema and the seed data are complete. Sections 1 to 12 describe the whole project, not only this build.
 
 **Start it** with one line in Terminal on a Mac or Linux. It copies this branch into your home folder, starts it and
 opens the browser. Nothing has to be installed first: without Node.js the launcher downloads its own copy, and without
@@ -261,7 +260,7 @@ backend/
   migrations/  Alembic environment that runs the SQL migrations in order
   tests/       rule tests and integration tests for acceptance scenarios 1, 2, 3 and 6
 frontend/
-  src/         Next.js web interface: 20 of the 28 screens, the mock API (src/lib/milestone.ts lists the build's scope)
+  src/         Next.js web interface and the mock API (src/lib/milestone.ts lists what is in this build)
   tests/       business-rule tests for the mock API (Vitest)
   prototype/   earlier operational dashboard prototype (opens from disk)
 database/

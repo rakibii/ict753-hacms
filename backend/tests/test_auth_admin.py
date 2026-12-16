@@ -192,7 +192,7 @@ def test_health_reports_the_clock_and_data(client):
     assert body["database"] == "ok" and body["seededFor"] == "2026-12-08"
 
 
-# ---------------------------------------------------------------- the 70% milestone build
+# ---------------------------------------------------------------- modules left out of this build
 
 @pytest.mark.parametrize("method,path", [
     ("GET", "/kpis"), ("GET", "/kpis/breakdown"), ("GET", "/scenarios"), ("POST", "/scenarios"),

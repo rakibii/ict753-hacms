@@ -1,7 +1,7 @@
 """Administration: accounts, the permission matrix and the audit log (screens 22 and 26;
 acceptance scenario 6 is read here, on the audit log).
 
-Not in the 70% milestone build: adding and editing accounts, clinics and providers, and
+Not in this build: adding and editing accounts, clinics and providers, and
 policy settings (screens 23 to 25).
 """
 from __future__ import annotations

@@ -3,9 +3,9 @@
 The web interface for HACMS, built with React (Next.js 16) and TypeScript from the UI/UX canvas
 ([docs/design/ui-ux](../docs/design/ui-ux/README.md)), as set out in the Assessment 2 proposal.
 
-> **70% milestone build.** 20 of the 28 screens are here. The other eight are marked *Planned* in the side menu where
-> they have an item, and open a page with their design. `src/lib/milestone.ts` holds the scope; the **Build progress**
-> page (`/progress`) shows it. Chart.js arrives with the analytics screens.
+> **Progress build.** The screens that are not in it are marked *Planned* in the side menu where they have an item, and
+> open a page with their design. `src/lib/milestone.ts` holds the scope; the **Build progress** page (`/progress`)
+> shows it. Chart.js arrives with the analytics screens.
 
 It runs in two modes. **Live** (`NEXT_PUBLIC_API_MODE=live`) sends every request to the FastAPI service in
 [backend/](../backend/README.md), on PostgreSQL. **Mock** (the default when you run this folder on its own) answers
@@ -174,7 +174,7 @@ src/
   components/          shell, UI building blocks, the booking form, the page for planned modules
   lib/
     api/client.ts      requests, tokens, 401/403 handling, CSV download
-    milestone.ts       what the 70% milestone build contains, and what comes next
+    milestone.ts       what this build contains, and what comes next
     mock/              the in-browser API: handlers, rules, seed data
     types.ts           domain and API types
     format.ts, time.ts display formats and the demo clock

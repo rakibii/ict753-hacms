@@ -3,8 +3,8 @@
  * together; in code the menu is filtered by role (screen inventory,
  * decision 4). Hiding an item is convenience only: the API still checks.
  *
- * Items marked planned belong to modules that are not in the 70% milestone
- * build; they open a page with the design and what is still to come.
+ * Items marked planned belong to modules that are not in this build; they
+ * open a page with the design and what is still to come.
  */
 import type { Role } from "./types";
 

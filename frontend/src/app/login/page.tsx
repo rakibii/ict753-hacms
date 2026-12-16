@@ -5,10 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { Brand } from "@/components/AppShell";
 import { IconClock } from "@/components/icons";
-import { Callout, Pill } from "@/components/ui";
+import { Callout } from "@/components/ui";
 import { API_MODE, ApiError, api } from "@/lib/api/client";
 import { ROLE_LABEL } from "@/lib/format";
-import { SCREENS_HERE, SCREENS_TOTAL } from "@/lib/milestone";
 import { DEMO_ACCOUNTS, DEMO_PASSWORD } from "@/lib/mock/reference";
 import { homeFor, useSession } from "@/lib/session";
 import type { Role } from "@/lib/types";
@@ -73,11 +72,6 @@ function SignInForm() {
       <p className="eyebrow">Staff access</p>
       <h1 className="signin-title">Sign in</h1>
       <p className="signin-sub">Healthcare Appointment and Capacity Management System</p>
-      <p style={{ margin: "-12px 0 26px" }}>
-        <Pill tone="amber">
-          70% milestone build · {SCREENS_HERE} of {SCREENS_TOTAL} screens
-        </Pill>
-      </p>
 
       {expired && !error ? (
         <div className="callout callout-field mb-20" role="status">

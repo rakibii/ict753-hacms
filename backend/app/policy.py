@@ -1,6 +1,6 @@
 """Policy settings: the values the booking, attendance and sign-in rules read.
 
-The Policy settings screen, which changes them, is not in the 70% milestone build.
+The Policy settings screen, which changes them, is not in this build.
 """
 from __future__ import annotations
 

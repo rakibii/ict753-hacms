@@ -196,7 +196,7 @@ textarea {
   font-weight: 500;
 }
 
-/* Menu items of modules that are not in the 70% milestone build. */
+/* Menu items of modules that are not in this build. */
 .nav-link.planned {
   display: flex;
   justify-content: space-between;

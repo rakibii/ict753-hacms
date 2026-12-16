@@ -6,7 +6,7 @@ so every screen works on the same basis (FR-9):
 
 A period always ends yesterday, so today's open appointments never count.
 
-The 70% milestone build uses the no-show rate on the operational dashboard. The remaining
+This build uses the no-show rate on the operational dashboard. The remaining
 measures (utilisation, cancellation rate, lead time, delay, unused capacity) are defined in the
 SQL views and come with the management analytics screens, which are not in this build.
 """

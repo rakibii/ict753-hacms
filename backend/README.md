@@ -3,8 +3,8 @@
 The application tier of HACMS: the booking, scheduling and attendance rules, role-based access and the audit log, on a
 PostgreSQL database.
 
-> **70% milestone build.** 42 of the 62 planned API operations are here, the ones behind the 20 screens in this build.
-> The reminder queue, management analytics, capacity planning and the admin editing routes are not in this build.
+> **Progress build.** The reminder queue, management analytics, capacity planning and the admin editing routes are not
+> in this build.
 
 > **Synthetic data only.** Every patient reference, name and number is generated. Reminders are simulated and
 > never reach a real person. Nothing integrates with a live clinical system.

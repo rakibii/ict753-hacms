@@ -1,6 +1,6 @@
 """Acceptance scenarios 1, 2, 3 and 6 of the Project 03 brief, run through the HTTP API against PostgreSQL.
 
-Scenarios 4 (management analytics) and 5 (capacity planning) are not in the 70% milestone build.
+Scenarios 4 (management analytics) and 5 (capacity planning) are not in this build.
 """
 from __future__ import annotations
 

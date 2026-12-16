@@ -1,8 +1,7 @@
 /**
- * What the 70% milestone build contains. The side menu, the Build progress page
- * and the pages of the modules left out all read this file, so they agree.
+ * What this build contains. The side menu, the Build progress page and the
+ * pages of the modules left out all read this file, so they agree.
  *
- * Screens are counted from docs/design/ui-ux/screen-inventory.md (28 in all).
  * Weeks and work packages follow Table 7 of the Assessment 2 proposal; the admin
  * editing screens have no work package of their own there and are grouped with WP7.
  */
@@ -12,41 +11,31 @@ export type ModuleState = "in" | "part" | "out";
 export interface ModuleProgress {
   name: string;
   state: ModuleState;
-  /** Screens in this build, then screens in the whole design. */
-  screens: [number, number];
   here?: string;
   next?: string;
 }
 
 export const MODULES: ModuleProgress[] = [
-  { name: "Appointment booking", state: "in", screens: [7, 7], here: "Find a patient, book, reschedule, cancel and check in. A double booking is refused." },
-  { name: "Availability and scheduling", state: "in", screens: [4, 4], here: "Calendar, rosters, leave over booked appointments, services and clinic hours." },
-  { name: "Attendance and outcomes", state: "in", screens: [3, 3], here: "Attended, no-show and late-cancelled, an append-only status history and the follow-up list." },
-  { name: "Operational dashboard", state: "in", screens: [1, 1], here: "Today's queue, unused slots, capacity at risk and follow-ups." },
-  { name: "Sign-in and shared screens", state: "in", screens: [3, 3], here: "Sign-in by role, Access denied, and the empty, loading and error states." },
+  { name: "Appointment booking", state: "in", here: "Find a patient, book, reschedule, cancel and check in. A double booking is refused." },
+  { name: "Availability and scheduling", state: "in", here: "Calendar, rosters, leave over booked appointments, services and clinic hours." },
+  { name: "Attendance and outcomes", state: "in", here: "Attended, no-show and late-cancelled, an append-only status history and the follow-up list." },
+  { name: "Operational dashboard", state: "in", here: "Today's queue, unused slots, capacity at risk and follow-ups." },
+  { name: "Sign-in and shared screens", state: "in", here: "Sign-in by role, Access denied, and the empty, loading and error states." },
   {
     name: "Administration and audit",
     state: "part",
-    screens: [2, 5],
     here: "Accounts list, permission matrix and audit log.",
     next: "Adding and editing accounts, clinics and providers, policy settings.",
   },
   {
     name: "Reminder workflow",
     state: "part",
-    screens: [0, 1],
     here: "A simulated reminder is queued, moved or withdrawn with its booking.",
     next: "The queue screen, simulated sending and retries.",
   },
-  { name: "Management analytics", state: "out", screens: [0, 2], next: "No-show and utilisation by clinic, service, provider and period." },
-  { name: "Capacity planning", state: "out", screens: [0, 2], next: "What-if scenarios compared with the baseline, and saved runs." },
+  { name: "Management analytics", state: "out", next: "No-show and utilisation by clinic, service, provider and period." },
+  { name: "Capacity planning", state: "out", next: "What-if scenarios compared with the baseline, and saved runs." },
 ];
-
-export const SCREENS_HERE = MODULES.reduce((n, m) => n + m.screens[0], 0);
-export const SCREENS_TOTAL = MODULES.reduce((n, m) => n + m.screens[1], 0);
-
-/** Operations in the API document at /docs: this build, then the whole design. */
-export const API_OPERATIONS: [number, number] = [42, 62];
 
 /** The six acceptance scenarios of the Project 03 brief. */
 export const SCENARIOS: { n: number; text: string; here: boolean }[] = [

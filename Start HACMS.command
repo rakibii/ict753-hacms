@@ -1,5 +1,5 @@
 #!/bin/bash
-# Double-click on a Mac to run HACMS (70% milestone build) on http://localhost:3000.
+# Double-click on a Mac to run HACMS on http://localhost:3000.
 # scripts/start.sh does the work; this file only opens it in a Terminal window.
 cd "$(dirname "$0")" || exit 1
 bash scripts/start.sh

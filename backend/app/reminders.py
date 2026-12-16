@@ -2,8 +2,8 @@
 
 A reminder is queued for the policy's number of hours before the appointment, recorded as
 skipped when the booking is closer than that, and withdrawn when the appointment is
-cancelled. The reminder queue screen, the simulated sending and its retries are not in the
-70% milestone build.
+cancelled. The reminder queue screen, the simulated sending and its retries are not in this
+build.
 """
 from __future__ import annotations
 

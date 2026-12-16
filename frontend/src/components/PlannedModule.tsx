@@ -1,6 +1,6 @@
 "use client";
 
-/* The page of a module that is not in the 70% milestone build: what it will do, and its design. */
+/* The page of a module that is not in this build: what it will do, and its design. */
 import { ButtonLink, Card, CardTitle, Dark, PageHeader } from "./ui";
 import { PLANNED } from "@/lib/milestone";
 import { homeFor, useUser } from "@/lib/session";
