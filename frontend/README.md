@@ -1,0 +1,167 @@
+# HACMS front end (Next.js)
+
+The web interface for HACMS: all 28 screens from the UI/UX canvas
+([docs/design/ui-ux](../docs/design/ui-ux/README.md)), built with React (Next.js 16), TypeScript and Chart.js,
+as set out in the Assessment 2 proposal.
+
+Until the FastAPI service implements every route, the interface runs against a **mock API that lives in the
+browser**. The mock answers the same routes, with the same status codes (201, 401, 403, 404, 409, 422), that the
+screen inventory lists, so switching to the real API is a configuration change, not a rewrite.
+
+> **Synthetic data only.** Every patient reference, name and number is generated. Nothing is sent anywhere.
+
+## Run it
+
+Requires Node.js 20.9 or later (22 LTS recommended).
+
+```bash
+cd frontend
+npm ci            # installs exactly what package-lock.json lists
+npm run dev       # http://localhost:3000
+```
+
+Sign in with a demonstration account. Every one uses the password `hacms-demo`; the sign-in page also lists
+them under **Demonstration accounts**.
+
+| Account | Role | Clinic |
+|---|---|---|
+| `dana.whitfield@example.test` | Reception | Woy Woy |
+| `m.lenihan@example.test` | Clinic manager | Woy Woy |
+| `a.serrano@example.test` | Provider (Provider 01) | Woy Woy |
+| `t.ferreira@example.test` | Reception | Gosford |
+| `p.nandakumar@example.test` | Administrator | All clinics |
+
+Other scripts:
+
+| Command | What it does |
+|---|---|
+| `npm run build` / `npm start` | Production build and server |
+| `npm run typecheck` | TypeScript, strict mode |
+| `npm test` | Business-rule tests for the mock API (Vitest), run by CI |
+
+### Settings
+
+Copy `.env.example` to `.env.local` to change them.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `NEXT_PUBLIC_API_MODE` | `mock` | `mock` uses the in-browser API; `live` sends every request to the FastAPI service |
+| `NEXT_PUBLIC_API_BASE_URL` | `http://localhost:8000` | FastAPI base URL in live mode |
+| `NEXT_PUBLIC_DEMO_NOW` | unset | Pins the demo clock, e.g. `2026-12-08T09:12:00`, so a recorded demo always lands on a clinic day |
+
+## Screens and routes
+
+| # | Screen | Route | Roles |
+|---|---|---|---|
+| 01 | Sign in | `/login` | All |
+| 02 | Operational dashboard | `/dashboard` | Reception, manager |
+| 03–04 | New booking, Booking rejected (409) | `/bookings/new` | Reception, manager |
+| 05 | Booking confirmed (201) | `/appointments/{id}/confirmed` | Reception, manager |
+| 06 | Patients | `/patients` | Reception, manager |
+| 07 | Appointment details | `/appointments/{id}` | All (provider: own) |
+| 08 | Reschedule | `/appointments/{id}/reschedule` | Reception, manager |
+| 09 | Cancel appointment | `/appointments/{id}/cancel` | Reception, manager |
+| 10 | Follow-up list | `/follow-ups` | Reception, manager |
+| 11 | Attendance and outcomes | `/appointments/{id}/outcome` (list at `/attendance`) | Reception, manager, provider |
+| 12 | Reminder queue | `/reminders` | Reception, manager, administrator |
+| 13 | Calendar | `/calendar` | All (provider: own) |
+| 14 | Provider availability | `/rosters/{providerId}` | Manager |
+| 15 | Resolve leave conflicts | `/rosters/leave/{leaveId}` | Manager |
+| 16 | Services and slot capacity | `/services` | Manager |
+| 17 | Management analytics | `/analytics` | Manager, administrator |
+| 18 | Provider and lead-time breakdown | `/analytics/breakdown` | Manager, administrator |
+| 19 | Capacity planning | `/capacity` | Manager, administrator |
+| 20 | Saved scenarios | `/capacity/scenarios` | Manager, administrator |
+| 21 | Provider: my sessions | `/my-sessions` | Provider |
+| 22 | Users and roles | `/admin/users` | Administrator |
+| 23 | Add or edit user | `/admin/users/new`, `/admin/users/{id}` | Administrator |
+| 24 | Clinics and providers | `/admin/clinics` | Administrator |
+| 25 | Policy settings | `/admin/settings` | Administrator |
+| 26 | Audit log | `/admin/audit` | Administrator |
+| 27 | Access denied (403) | `/403` | All |
+| 28 | Empty, loading and error states | `/states` (shared components) | All |
+
+The side menu is filtered by role (screen inventory, decision 4). Hiding an item is convenience only: every
+request is checked by the API, and a refused request opens Access denied and is written to the audit log.
+
+## Demonstrating the six acceptance scenarios
+
+1. **Booking and double-booking.** As Dana, open *New booking* in two browser tabs (tick *Keep me signed in* so
+   both tabs share the session). Pick the same free slot in both, confirm in the first tab (201, *Booking
+   confirmed*), then confirm in the second: the second tab shows *Booking rejected* (409), nothing is saved and
+   the slot list refreshes. In one window, *Demo tools → Next booking loses a race* does the same.
+2. **Leave over booked appointments.** As Marcus, open *Rosters*, add leave over a working afternoon and press
+   *Check for conflicts*. The warning links to *Resolve leave conflicts*; the leave stays pending until every
+   appointment has a decision, then reassignments and follow-ups are written together.
+3. **No-show.** As Dana, open *Attendance*, record a no-show. The status history, the dashboard tiles and the
+   follow-up list update from the same record (open the dashboard in another tab to watch it change).
+4. **Two clinics compared.** As Marcus, open *Analytics* and toggle the clinic chips. Every figure uses the
+   definitions on the *Policy settings* screen.
+5. **Reminder policy scenario.** As Marcus, open *Capacity planning*, move *Reminder coverage* and run the
+   scenario. The run is stored with its assumptions under *Saved scenarios* and can be reopened or exported.
+6. **Unauthorised edit.** As Dana, *Demo tools → Try to cancel another clinic's appointment*. The API refuses
+   (403), *Access denied* names no record detail, and as Priya the *Audit log* (filter *Denied only*) shows the
+   attempt.
+
+*Demo tools → Reset demo data* restores the seeded state at any time.
+
+## How the mock API works
+
+- `src/lib/mock/server.ts` routes requests to handlers in `handlers-desk.ts` (reception and provider),
+  `handlers-manage.ts` (manager) and `handlers-admin.ts` (administrator).
+- **Transactions.** Every write runs on a copy of the data and is committed only if the handler finishes, so a
+  rejected request writes nothing. Audit entries for refused requests are kept either way.
+- **Shared state.** The data lives in `localStorage`, so every tab sees the same appointments. That is what makes
+  the two-tab 409 genuine rather than simulated.
+- **Exclusion constraint.** `findOverlap` in `domain.ts` mirrors `appointment_no_double_booking` in
+  `database/migrations/001_initial_schema.sql`: booked, arrived and attended appointments block a provider's time.
+- **RBAC.** `rbac.ts` mirrors `backend/app/rbac.py`, plus the three permissions the Users and roles design shows
+  (`service:manage`, `masterdata:manage`, `settings:manage`).
+- **Synthetic data.** `seed.ts` builds two weeks back and six weeks ahead around today for 13 providers at three
+  clinics; `history.ts` builds 12 months of history for analytics. Both use the fixed seed `20261026` from
+  `database/seed/generate_seed.py`, so everyone sees the same data on the same day. The data resets each day.
+- **KPIs.** `kpi.ts` defines each KPI once, matching `002_kpi_views.sql`; `scenario.ts` is the what-if model,
+  with its assumptions written out at the top of the file.
+
+`tests/mock-api.test.ts` checks the business rules against the acceptance scenarios. The FastAPI service should
+pass the same checks.
+
+## Moving to the real API
+
+Set `NEXT_PUBLIC_API_MODE=live`. The client (`src/lib/api/client.ts`) sends a bearer token and turns 401 into
+*Sign in* and 403 into *Access denied*. The routes the interface calls are those in
+[screen-inventory.md](../docs/design/ui-ux/screen-inventory.md). Points for the back end to settle:
+
+| Topic | Interface expects | Repository today |
+|---|---|---|
+| Sign-in | `POST /auth/login` with email and password, returning `{ token, user }` | `POST /auth/demo-token` with a user ID |
+| Appointment status | `arrived` between booked and attended (check-in) | Enum has no `arrived` |
+| Reminder status | `queued`, `sent`, `failed`, `skipped`, `withdrawn` | `queued`, `sent`, `failed` |
+| Permissions | adds `service:manage`, `masterdata:manage`, `settings:manage` | not in `rbac.py` |
+| Cancellation rate | (cancelled + late-cancelled) ÷ all scheduled, as on the Policy settings screen | `v_booking_profile` uses late-cancelled ÷ eligible |
+| Error bodies | `{ "detail": "..." }`, optionally `field` for the form field to mark | FastAPI default |
+
+The data-model additions in the screen inventory (follow-ups, leave, policy settings, scenario runs and so on)
+are what the mock stores; their shapes are in `src/lib/types.ts`.
+
+## Accessibility
+
+Labels on every field, errors under the field and announced with `role="alert"`, visible focus rings, status
+pills that always carry a word as well as a colour, charts with a hidden data table for screen readers, and a
+menu that collapses on a phone. Run an automated scan (for example axe) and a keyboard pass as part of the
+usability tests (NFR-6).
+
+## Layout
+
+```
+src/
+  app/                 routes (App Router); (app)/ holds the signed-in screens
+  components/          shell, UI building blocks, charts, booking and user forms
+  lib/
+    api/client.ts      requests, tokens, 401/403 handling, CSV download
+    mock/              the in-browser API: handlers, rules, seed data, KPIs, scenarios
+    types.ts           domain and API types
+    format.ts, time.ts display formats and the demo clock
+tests/                 Vitest business-rule tests
+prototype/             the earlier single-file dashboard prototype
+```

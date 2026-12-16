@@ -11,7 +11,10 @@ from .store import AppointmentStore
 
 _store = AppointmentStore()
 _audit = AuditLog()
-_bearer = HTTPBearer(auto_error=True)
+# auto_error=False: FastAPI 0.115 answers a missing header with 403, but no
+# credentials must be 401 (we do not know who you are); 403 is kept for a
+# signed-in user without the right. The interface relies on the difference.
+_bearer = HTTPBearer(auto_error=False)
 
 # Demonstration accounts. Real accounts live in app_user; these exist so the
 # prototype can be run and tested without a database.
@@ -32,7 +35,10 @@ def get_audit() -> AuditLog:
     return _audit
 
 
-def current_user(credentials: HTTPAuthorizationCredentials = Depends(_bearer)) -> User:
+def current_user(credentials: HTTPAuthorizationCredentials | None = Depends(_bearer)) -> User:
+    if credentials is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not authenticated",
+                            headers={"WWW-Authenticate": "Bearer"})
     try:
         payload = decode_token(credentials.credentials)
         user = DEMO_USERS[int(payload["sub"])]
