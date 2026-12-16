@@ -42,10 +42,11 @@ class Actor:
     clinic_id: int | None
     provider_id: int | None
     session_id: int
+    must_change_password: bool
 
 
-def signed_in(credentials: HTTPAuthorizationCredentials | None = Depends(_bearer)) -> Actor:
-    """The signed-in user. No token, an unknown token, a disabled account or an idle session is 401."""
+def with_session(credentials: HTTPAuthorizationCredentials | None = Depends(_bearer)) -> Actor:
+    """Whoever holds the token. No token, an unknown token, a disabled account or an idle session is 401."""
     if credentials is None or not credentials.credentials:
         fail(401, SESSION_ENDED)
     digest = token_digest(credentials.credentials)
@@ -54,7 +55,7 @@ def signed_in(credentials: HTTPAuthorizationCredentials | None = Depends(_bearer
     with engine().begin() as conn:
         found = row(conn, """
             SELECT s.session_id, s.last_seen_at, u.user_id, u.full_name, u.email, u.role::text AS role,
-                   u.clinic_id, u.provider_id, u.active
+                   u.clinic_id, u.provider_id, u.active, u.must_change_password
             FROM user_session s JOIN app_user u ON u.user_id = s.user_id
             WHERE s.token_hash = :digest AND s.ended_at IS NULL""", digest=digest)
         if found is None:
@@ -70,7 +71,15 @@ def signed_in(credentials: HTTPAuthorizationCredentials | None = Depends(_bearer
     if ended:
         fail(401, SESSION_ENDED)
     return Actor(id=found["user_id"], name=found["full_name"], email=found["email"], role=found["role"],
-                 clinic_id=found["clinic_id"], provider_id=found["provider_id"], session_id=found["session_id"])
+                 clinic_id=found["clinic_id"], provider_id=found["provider_id"], session_id=found["session_id"],
+                 must_change_password=found["must_change_password"])
+
+
+def signed_in(user: Actor = Depends(with_session)) -> Actor:
+    """The signed-in user. Someone on a one-time password can do nothing until they have chosen their own."""
+    if user.must_change_password:
+        fail(403, "Choose your own password before you continue.", passwordChange=True)
+    return user
 
 
 class Ctx:

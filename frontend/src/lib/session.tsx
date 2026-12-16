@@ -2,13 +2,14 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { LoginResult, Role, SessionUser } from "./types";
-import { api, clearSession, saveSession, storedUser, syncWithServer } from "./api/client";
+import { api, clearSession, saveSession, storedUser, syncWithServer, updateStoredUser } from "./api/client";
 
 interface SessionValue {
   user: SessionUser | null;
   ready: boolean;
   signIn: (email: string, password: string, remember: boolean) => Promise<SessionUser>;
   signOut: () => Promise<void>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<SessionUser>;
   forget: () => void;
 }
 
@@ -48,13 +49,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
+  const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
+    const updated = await api.post<SessionUser>("/auth/password", { currentPassword, newPassword });
+    updateStoredUser(updated);
+    setUser(updated);
+    return updated;
+  }, []);
+
   /** Drop the local session without calling the server (after a 401). */
   const forget = useCallback(() => {
     clearSession();
     setUser(null);
   }, []);
 
-  const value = useMemo(() => ({ user, ready, signIn, signOut, forget }), [user, ready, signIn, signOut, forget]);
+  const value = useMemo(() => ({ user, ready, signIn, signOut, changePassword, forget }), [user, ready, signIn, signOut, changePassword, forget]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 
@@ -75,6 +83,12 @@ export function homeFor(role: Role): string {
   if (role === "provider") return "/my-sessions";
   if (role === "administrator") return "/admin/users";
   return "/dashboard";
+}
+
+/** Where someone goes after signing in: to choose a password first if they are on a one-time one. */
+export function startFor(user: SessionUser, next?: string | null): string {
+  if (user.mustChangePassword) return "/password";
+  return next && next.startsWith("/") && !next.startsWith("//") && next !== "/login" ? next : homeFor(user.role);
 }
 
 /** The small label above each page title, e.g. "Reception · Woy Woy". */

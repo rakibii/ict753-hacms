@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { API_MODE, api, getServerInfo, onAuthProblem } from "@/lib/api/client";
 import { ROLE_LABEL } from "@/lib/format";
 import { takeFlash } from "@/lib/flash";
@@ -92,9 +92,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [flash, setFlashMessage] = useState<string | null>(null);
+  // After Sign out, the next person starts on their own home page, not on the page the last one left.
+  const signingOut = useRef(false);
 
   useEffect(() => {
-    if (ready && !user) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    if (ready && !user && !signingOut.current) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    if (ready && user?.mustChangePassword) router.replace("/password");
   }, [ready, user, router, pathname]);
 
   useEffect(
@@ -103,6 +106,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         if (status === 401) {
           forget();
           router.replace("/login?reason=expired");
+          return;
+        }
+        if (err.body?.passwordChange) {
+          router.replace("/password");
           return;
         }
         const audit = (err.body?.audit ?? {}) as { action?: string; at?: string };
@@ -122,7 +129,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
   }, [pathname]);
 
-  if (!ready || !user) return <div className="boot">Loading HACMS…</div>;
+  if (!ready || !user || user.mustChangePassword) return <div className="boot">Loading HACMS…</div>;
 
   const active = activeHref(pathname);
   const where = user.clinicShort ?? "all clinics";
@@ -159,12 +166,16 @@ export function AppShell({ children }: { children: ReactNode }) {
                   type="button"
                   className="nav-chip"
                   onClick={async () => {
+                    signingOut.current = true;
                     await signOut();
                     router.replace("/login");
                   }}
                 >
                   Sign out
                 </button>
+                <Link href="/password" className="nav-chip">
+                  Password
+                </Link>
                 {API_MODE === "mock" || getServerInfo().demoTools ? (
                   <DemoTools key={pathname} canTryDenied={user.role === "reception" || user.role === "clinic_manager"} />
                 ) : null}

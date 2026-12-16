@@ -15,6 +15,7 @@ import bcrypt
 from .config import get_settings
 
 BCRYPT_ROUNDS = 12
+MIN_PASSWORD_LENGTH = 10
 MAX_PASSWORD_BYTES = 72  # bcrypt's limit
 
 # Checked when the email is unknown, so a wrong email takes as long as a wrong password.

@@ -204,7 +204,7 @@ function BookingForm() {
               weeks={weeks}
               error={errors.slot || null}
               note={
-                conflict && dayKey(new Date(conflict.slot)) === date ? `${fmtTime(conflict.slot)} now shows as taken — the list refreshed when the booking was rejected.` : null
+                conflict && dayKey(new Date(conflict.slot)) === date ? `${fmtTime(conflict.slot)} is taken now. The list refreshed when the booking was rejected.` : null
               }
             />
             <div className="actions">

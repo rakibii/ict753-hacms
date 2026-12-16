@@ -9,7 +9,7 @@ import { Callout } from "@/components/ui";
 import { API_MODE, ApiError, api } from "@/lib/api/client";
 import { ROLE_LABEL } from "@/lib/format";
 import { DEMO_ACCOUNTS, DEMO_PASSWORD } from "@/lib/mock/reference";
-import { homeFor, useSession } from "@/lib/session";
+import { startFor, useSession } from "@/lib/session";
 import type { Role } from "@/lib/types";
 
 interface DemoAccounts {
@@ -44,7 +44,7 @@ function SignInForm() {
   const demo = useDemoAccounts();
 
   useEffect(() => {
-    if (ready && user && !expired) router.replace(next && next.startsWith("/") ? next : homeFor(user.role));
+    if (ready && user && !expired) router.replace(startFor(user, next));
   }, [ready, user, router, next, expired]);
 
   const submit = async (e: FormEvent) => {
@@ -57,7 +57,7 @@ function SignInForm() {
     setPending(true);
     try {
       const u = await signIn(email.trim(), password, remember);
-      router.replace(next && next.startsWith("/") && next !== "/login" ? next : homeFor(u.role));
+      router.replace(startFor(u, next));
     } catch (err) {
       setError(err instanceof ApiError ? err.detail : "Sign-in failed. Try again.");
       setPending(false);

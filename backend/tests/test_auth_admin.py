@@ -54,6 +54,52 @@ def test_account_locks_after_five_failed_sign_ins_and_an_admin_unlocks_it(client
     assert login(client, "l.becker@example.test", otp).status_code == 200
 
 
+def one_time_account(priya, email: str) -> str:
+    res = priya.post("/users", {"name": "New Starter", "email": email, "role": "reception", "clinicId": 1})
+    assert res.status_code == 201, res.text
+    return res.json()["oneTimePassword"]
+
+
+def test_a_one_time_password_opens_nothing_until_it_is_replaced(as_user, client):
+    otp = one_time_account(as_user(PRIYA), "starter.one@example.test")
+    signed_in = login(client, "starter.one@example.test", otp).json()
+    headers = {"Authorization": f"Bearer {signed_in['token']}"}
+    other = {"Authorization": f"Bearer {login(client, 'starter.one@example.test', otp).json()['token']}"}
+    assert signed_in["user"]["mustChangePassword"] is True
+    assert client.get("/me", headers=headers).status_code == 200
+    for method, path in (("GET", "/dashboard/today"), ("GET", "/patients"), ("POST", "/appointments")):
+        res = client.request(method, path, headers=headers)
+        assert res.status_code == 403 and res.json()["passwordChange"] is True, path
+
+    def change(current, new):
+        return client.post("/auth/password", headers=headers, json={"currentPassword": current, "newPassword": new})
+
+    for current, new, field in ((otp, "too-short", "newPassword"), (otp, otp, "newPassword"), (otp, "x" * 73, "newPassword"),
+                                ("", "a-longer-password", "currentPassword"), ("wrong", "a-longer-password", "currentPassword")):
+        res = change(current, new)
+        assert res.status_code == 422 and res.json()["field"] == field, res.text
+    done = change(otp, "a-longer-password")
+    assert done.status_code == 200 and done.json()["mustChangePassword"] is False
+    assert client.get("/dashboard/today", headers=headers).status_code == 200
+    assert client.get("/me", headers=other).status_code == 401, "other sessions end when the password changes"
+    assert login(client, "starter.one@example.test", otp).status_code == 401
+    assert login(client, "starter.one@example.test", "a-longer-password").status_code == 200
+
+
+def test_guessing_the_current_password_locks_the_account(as_user, client):
+    priya = as_user(PRIYA)
+    otp = one_time_account(priya, "starter.two@example.test")
+    signed_in = login(client, "starter.two@example.test", otp).json()
+    headers = {"Authorization": f"Bearer {signed_in['token']}"}
+    guess = {"currentPassword": "a-guess", "newPassword": "a-longer-password"}
+    assert [client.post("/auth/password", headers=headers, json=guess).status_code for _ in range(5)] == [422, 422, 422, 422, 401]
+    assert client.get("/me", headers=headers).status_code == 401
+    assert "locked" in login(client, "starter.two@example.test", otp).json()["detail"]
+    tries = [e for e in priya.get("/audit?outcome=denied").json()
+             if e["action"] == "auth:change_password" and e["userId"] == signed_in["user"]["id"]]
+    assert len(tries) == 5
+
+
 def test_no_token_or_a_bad_token_is_401(client):
     assert client.get("/dashboard/today").status_code == 401
     res = client.get("/dashboard/today", headers={"Authorization": "Bearer not-a-real-token"})

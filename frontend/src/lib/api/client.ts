@@ -81,6 +81,11 @@ export function saveSession(token: string, user: SessionUser, remember: boolean)
   s.setItem(USER_KEY, JSON.stringify(user));
 }
 
+/** The account changed (a new password); keep the stored copy in step. */
+export function updateStoredUser(user: SessionUser): void {
+  for (const s of stores()) if (s.getItem(TOKEN_KEY)) s.setItem(USER_KEY, JSON.stringify(user));
+}
+
 export function clearSession(): void {
   for (const s of stores()) {
     s.removeItem(TOKEN_KEY);
