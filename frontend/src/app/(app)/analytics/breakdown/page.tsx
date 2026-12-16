@@ -3,7 +3,7 @@
 /* Screen 18 · Provider and lead-time breakdown. GET /kpis/breakdown?clinic&service&period. Aggregates only. */
 import { useState } from "react";
 import { RateBars } from "@/components/charts";
-import { ButtonLink, Card, CardTitle, Loader, PageHeader } from "@/components/ui";
+import { ButtonLink, Card, CardTitle, Loader, PageHeader, TableWrap } from "@/components/ui";
 import { downloadText, qs } from "@/lib/api/client";
 import { SERVICE_NAMES, fmtDateLong, fmtInt, fmtPct } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
@@ -91,7 +91,7 @@ export default function BreakdownPage() {
                 <div className="card-head">
                   <h2 className="card-title">By provider</h2>
                 </div>
-                <div className="table-wrap">
+                <TableWrap label="By provider">
                   <table className="table">
                     <thead>
                       <tr>
@@ -129,7 +129,7 @@ export default function BreakdownPage() {
                       </tr>
                     </tbody>
                   </table>
-                </div>
+                </TableWrap>
                 <p className="card-foot">Aggregates only. HACMS gives no individual patient risk scores.</p>
               </Card>
               <Card>

@@ -1,6 +1,7 @@
 "use client";
 
 /** The baseline-versus-scenario table shared by Capacity planning and Saved scenarios. */
+import { TableWrap } from "@/components/ui";
 import type { ScenarioMetrics } from "@/lib/types";
 import { fmtInt, fmtPct, fmtPts, fmtSigned } from "@/lib/format";
 
@@ -23,7 +24,7 @@ export function deltaClass(row: Row, d: number): string {
 
 export function MetricRows({ baseline, result }: { baseline: ScenarioMetrics; result: ScenarioMetrics | null }) {
   return (
-    <div className="table-wrap">
+    <TableWrap label="Baseline and scenario">
       <table className="table">
         <thead>
           <tr>
@@ -57,6 +58,6 @@ export function MetricRows({ baseline, result }: { baseline: ScenarioMetrics; re
           })}
         </tbody>
       </table>
-    </div>
+    </TableWrap>
   );
 }

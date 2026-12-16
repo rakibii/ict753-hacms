@@ -2,7 +2,7 @@
 
 /* Screen 26 · Audit log. GET /audit?outcome&user; GET /audit/export.csv. Scenario 6. */
 import { useState } from "react";
-import { Card, Dark, EmptyState, Loader, PageHeader, Pill } from "@/components/ui";
+import { Card, Dark, EmptyState, Loader, PageHeader, Pill, TableWrap } from "@/components/ui";
 import { api, downloadText, qs } from "@/lib/api/client";
 import { fmtDateTime } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
@@ -62,7 +62,7 @@ export default function AuditPage() {
               {rows.length === 0 ? (
                 <EmptyState title="Nothing matches these filters">Widen the outcome or choose another user.</EmptyState>
               ) : (
-                <div className="table-wrap">
+                <TableWrap label="Audit log">
                   <table className="table" style={{ minWidth: 760 }}>
                     <thead>
                       <tr>
@@ -93,7 +93,7 @@ export default function AuditPage() {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </TableWrap>
               )}
               <p className="card-foot">
                 Showing {Math.min(rows.length, 120)} of {rows.length} entries from the last 14 days, newest first. Hover an action to see its detail.

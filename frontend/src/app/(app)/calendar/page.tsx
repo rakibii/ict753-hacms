@@ -64,25 +64,31 @@ export default function CalendarPage() {
           return (
             <Card flush>
               <div className="table-wrap">
-                <div className="cal" style={{ gridTemplateColumns: cols, minWidth: 72 + w.days.length * 120 }} role="grid" aria-label="Appointments by day and hour">
-                  <div className="cal-head" />
-                  {w.days.map((day, i) => (
-                    <div className="cal-head" key={day.date} role="columnheader">
-                      <div className={`cal-day${day.date === today ? " today" : ""}`}>
-                        {DAY_SHORT[i]} {fromDayKey(day.date).getDate()}
-                      </div>
-                      <div className="cal-count">{day.open ? `${day.booked}/${day.capacity}` : "closed"}</div>
+                <div className="cal" style={{ gridTemplateColumns: cols, minWidth: 72 + w.days.length * 120 }} role="table" aria-label="Appointments by day and hour">
+                  <div style={{ display: "contents" }} role="row">
+                    <div className="cal-head" role="columnheader">
+                      <span className="sr-only">Hour</span>
                     </div>
-                  ))}
+                    {w.days.map((day, i) => (
+                      <div className="cal-head" key={day.date} role="columnheader">
+                        <div className={`cal-day${day.date === today ? " today" : ""}`}>
+                          {DAY_SHORT[i]} {fromDayKey(day.date).getDate()}
+                        </div>
+                        <div className="cal-count">{day.open ? `${day.booked}/${day.capacity}` : "closed"}</div>
+                      </div>
+                    ))}
+                  </div>
                   {w.hours.map((hour) => (
                     <div key={hour} style={{ display: "contents" }} role="row">
-                      <div className="cal-hour">{pad2(hour)}:00</div>
+                      <div className="cal-hour" role="rowheader">
+                        {pad2(hour)}:00
+                      </div>
                       {w.days.map((day) => {
                         const res = reservedAt(day.date, hour);
                         const lv = leaveAt(day.date, hour);
                         const items = blocksAt(day.date, hour);
                         return (
-                          <div className={`cal-cell${day.open ? "" : " closed"}`} key={day.date + hour} role="gridcell">
+                          <div className={`cal-cell${day.open ? "" : " closed"}`} key={day.date + hour} role="cell">
                             {lv ? (
                               <div className="cal-block leave">
                                 <strong>Leave</strong>

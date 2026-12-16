@@ -80,7 +80,7 @@ function Planner({ baseline }: { baseline: ScenarioBaseline }) {
   const stale = run && JSON.stringify(run.assumptions) !== JSON.stringify(a);
 
   return (
-    <div className="grid-even" style={{ gridTemplateColumns: "minmax(0, 0.72fr) minmax(0, 1fr)" }}>
+    <div className="grid-even narrow-first">
       <Card>
         <CardTitle>Assumptions</CardTitle>
         <Lever

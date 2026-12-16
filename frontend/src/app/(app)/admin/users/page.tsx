@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { IconArrowRight, IconCheck } from "@/components/icons";
-import { ButtonLink, Card, Dark, Loader, PageHeader, Pill } from "@/components/ui";
+import { ButtonLink, Card, Dark, Loader, PageHeader, Pill, TableWrap } from "@/components/ui";
 import { qs } from "@/lib/api/client";
 import { ROLE_LABEL } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
@@ -93,38 +93,40 @@ export default function UsersPage() {
             </div>
             <Loader state={matrix} label="Loading permissions…">
               {(rows) => (
-                <table className="table matrix compact">
-                  <thead>
-                    <tr>
-                      <th scope="col">Permission</th>
-                      {ROLE_COLS.map((c) => (
-                        <th scope="col" key={c.role} title={ROLE_LABEL[c.role]}>
-                          {c.short}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((r) => (
-                      <tr key={r.permission}>
-                        <td title={r.permission}>{r.label}</td>
+                <TableWrap label="Permissions by role">
+                  <table className="table matrix compact">
+                    <thead>
+                      <tr>
+                        <th scope="col">Permission</th>
                         {ROLE_COLS.map((c) => (
-                          <td key={c.role}>
-                            {r.roles.includes(c.role) ? (
-                              <span className="check-box" aria-label="allowed">
-                                <IconCheck size={11} />
-                              </span>
-                            ) : (
-                              <span className="dash" aria-label="not allowed">
-                                –
-                              </span>
-                            )}
-                          </td>
+                          <th scope="col" key={c.role} title={ROLE_LABEL[c.role]}>
+                            {c.short}
+                          </th>
                         ))}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {rows.map((r) => (
+                        <tr key={r.permission}>
+                          <td title={r.permission}>{r.label}</td>
+                          {ROLE_COLS.map((c) => (
+                            <td key={c.role}>
+                              {r.roles.includes(c.role) ? (
+                                <span className="check-box" role="img" aria-label="allowed">
+                                  <IconCheck size={11} />
+                                </span>
+                              ) : (
+                                <span className="dash" aria-label="not allowed">
+                                  –
+                                </span>
+                              )}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </TableWrap>
               )}
             </Loader>
           </Card>

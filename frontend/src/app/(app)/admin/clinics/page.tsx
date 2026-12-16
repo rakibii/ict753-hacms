@@ -3,7 +3,7 @@
 /* Screen 24 · Clinics and providers. GET, POST /clinics; GET, POST /providers. */
 import { useState } from "react";
 import { IconInfo } from "@/components/icons";
-import { Callout, Card, CardTitle, Field, Loader, PageHeader, Pill } from "@/components/ui";
+import { Callout, Card, CardTitle, Field, Loader, PageHeader, Pill, TableWrap } from "@/components/ui";
 import { ApiError, api, qs } from "@/lib/api/client";
 import { useApi } from "@/lib/hooks";
 import { eyebrowFor, useUser } from "@/lib/session";
@@ -98,32 +98,34 @@ export default function ClinicsPage() {
             <Loader state={clinics} label="Loading clinics…">
               {(list) => (
                 <>
-                  <table className="table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Clinic</th>
-                        <th scope="col">Opening hours</th>
-                        <th scope="col" className="right">
-                          Providers
-                        </th>
-                        <th scope="col" className="right">
-                          Users
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {list.map((c) => (
-                        <tr key={c.id} className={`row-link${c.id === clinicId ? " selected" : ""}`} onClick={() => setClinicId(c.id)}>
-                          <td style={{ fontWeight: 500 }}>{c.name}</td>
-                          <td className="mono muted" style={{ fontSize: 12.5 }}>
-                            {daysLabel(c.openDays)} {c.opens}–{c.closes}
-                          </td>
-                          <td className="right muted">{c.providerCount}</td>
-                          <td className="right mono">{c.userCount}</td>
+                  <TableWrap label="Clinics">
+                    <table className="table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Clinic</th>
+                          <th scope="col">Opening hours</th>
+                          <th scope="col" className="right">
+                            Providers
+                          </th>
+                          <th scope="col" className="right">
+                            Users
+                          </th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {list.map((c) => (
+                          <tr key={c.id} className={`row-link${c.id === clinicId ? " selected" : ""}`} onClick={() => setClinicId(c.id)}>
+                            <td style={{ fontWeight: 500 }}>{c.name}</td>
+                            <td className="mono muted" style={{ fontSize: 12.5 }}>
+                              {daysLabel(c.openDays)} {c.opens}–{c.closes}
+                            </td>
+                            <td className="right muted">{c.providerCount}</td>
+                            <td className="right mono">{c.userCount}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </TableWrap>
                   <p className="card-foot">Plus one administrator who works across all clinics.</p>
                 </>
               )}
@@ -150,28 +152,30 @@ export default function ClinicsPage() {
                     No providers yet. Add one with Add provider.
                   </p>
                 ) : (
-                  <table className="table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Provider</th>
-                        <th scope="col">Discipline</th>
-                        <th scope="col">Signs in as</th>
-                        <th scope="col" className="right">
-                          Status
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {list.map((p) => (
-                        <tr key={p.id}>
-                          <td style={{ fontWeight: 500 }}>{p.code}</td>
-                          <td className="muted">{p.discipline}</td>
-                          <td className={p.accountName ? undefined : "muted"}>{p.accountName ?? "No account"}</td>
-                          <td className="right">{p.active ? <Pill tone="teal">Active</Pill> : <Pill tone="grey">Inactive</Pill>}</td>
+                  <TableWrap label="Providers">
+                    <table className="table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Provider</th>
+                          <th scope="col">Discipline</th>
+                          <th scope="col">Signs in as</th>
+                          <th scope="col" className="right">
+                            Status
+                          </th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {list.map((p) => (
+                          <tr key={p.id}>
+                            <td style={{ fontWeight: 500 }}>{p.code}</td>
+                            <td className="muted">{p.discipline}</td>
+                            <td className={p.accountName ? undefined : "muted"}>{p.accountName ?? "No account"}</td>
+                            <td className="right">{p.active ? <Pill tone="teal">Active</Pill> : <Pill tone="grey">Inactive</Pill>}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </TableWrap>
                 )
               }
             </Loader>
