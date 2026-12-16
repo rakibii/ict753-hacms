@@ -7,7 +7,7 @@ as set out in the Assessment 2 proposal.
 It runs in two modes. **Live** (`NEXT_PUBLIC_API_MODE=live`) sends every request to the FastAPI service in
 [backend/](../backend/README.md), on PostgreSQL. **Mock** (the default when you run this folder on its own) answers
 the same routes, with the same status codes (201, 401, 403, 404, 409, 422), from an API that lives in the browser,
-so the interface can be shown with nothing but Node.js installed. Both modes generate the same synthetic data from
+so the interface can be shown without a database. Both modes generate the same synthetic data from
 the same seed, so for the same day they show the same appointments and figures.
 
 To run the whole system, use `scripts/start.sh` or `docker compose up` in the repository root.
@@ -57,7 +57,7 @@ Copy `.env.example` to `.env.local` to change them.
 
 | # | Screen | Route | Roles |
 |---|---|---|---|
-| 01 | Sign in | `/login` | All |
+| 01 | Sign in; choose or change a password | `/login`, `/password` | All |
 | 02 | Operational dashboard | `/dashboard` | Reception, manager |
 | 03–04 | New booking, Booking rejected (409) | `/bookings/new` | Reception, manager |
 | 05 | Booking confirmed (201) | `/appointments/{id}/confirmed` | Reception, manager |
@@ -99,8 +99,8 @@ request is checked by the API, and a refused request opens Access denied and is 
    appointment has a decision, then reassignments and follow-ups are written together.
 3. **No-show.** As Dana, open *Attendance*, record a no-show. The status history, the dashboard tiles and the
    follow-up list update from the same record (open the dashboard in another tab to watch it change).
-4. **Two clinics compared.** As Marcus, open *Analytics* and toggle the clinic chips. Every figure uses the
-   definitions on the *Policy settings* screen.
+4. **Two clinics compared.** As Marcus, open *Analytics* and toggle the clinic chips, then filter by service,
+   provider, weekday, lead time or period. Every figure uses the definitions on the *Policy settings* screen.
 5. **Reminder policy scenario.** As Marcus, open *Capacity planning*, move *Reminder coverage* and run the
    scenario. The run is stored with its assumptions under *Saved scenarios* and can be reopened or exported.
 6. **Unauthorised edit.** As Dana, *Demo tools → Try to cancel another clinic's appointment*. The API refuses
@@ -160,8 +160,9 @@ The open points this README listed before the API existed are settled in the API
 
 Labels on every field, errors under the field and announced with `role="alert"`, visible focus rings, status
 pills that always carry a word as well as a colour, charts with a hidden data table for screen readers, and a
-menu that collapses on a phone. Run an automated scan (for example axe) and a keyboard pass as part of the
-usability tests (NFR-6).
+menu that collapses on a phone. An automated axe scan (WCAG 2.2, levels A and AA) of every screen, for each role, at
+desktop and phone width found no violations on 16 December 2026. The manual keyboard pass and the walkthrough with each
+role are still part of the usability tests (NFR-6).
 
 ## Layout
 

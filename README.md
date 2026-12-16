@@ -116,6 +116,10 @@ basis.
 Each measure is defined once, in `database/migrations/005_kpi_views.sql` and `backend/app/kpi.py`, and a test checks
 that the two agree.
 
+Analytics filters every measure by clinic, service, provider, weekday, booking lead time and period. A service or a lead
+time describes appointments, not rostered time, so with those two filters utilisation is the share of the available
+minutes that the matching appointments used.
+
 The scenario engine estimates the change in utilisation and unserved demand under user-selected
 assumptions. Every scenario result is stored with its assumptions and labelled an **estimate**,
 never a verified clinical improvement.
@@ -165,18 +169,29 @@ and native mobile apps.
 
 ## 13. Running it
 
-**The whole system** (PostgreSQL, the FastAPI service and the web interface) starts with one command on macOS or
-Linux. It uses Docker Desktop if it is running, otherwise a local PostgreSQL 15+ (Postgres.app or Homebrew) with
-Python 3.11+ and Node.js 20.9+:
+**Start it** with one line in Terminal on a Mac or Linux. It copies HACMS into your home folder, starts it and opens the
+browser. Nothing has to be installed first:
 
 ```bash
-scripts/start.sh            # or: scripts/start.sh docker | native
+curl -fsSL https://github.com/rakibii/ict753-hacms/archive/refs/heads/main.tar.gz | tar xz -C ~ && bash ~/ict753-hacms-main/scripts/start.sh
 ```
 
-It creates `.env` with a random `API_SECRET_KEY`, applies the migrations, loads the synthetic data, starts the API
-on http://localhost:8000 (documentation at `/docs`) and the web interface on http://localhost:3000, and opens the
-browser. Sign in as `dana.whitfield@example.test` with the password `hacms-demo`; the sign-in page lists every
-demonstration account.
+Next time, double-click **Start HACMS.command** in that folder (or run `scripts/start.sh`). To update, stop HACMS with
+Ctrl+C and paste the line again. In a git clone, only `scripts/start.sh` is needed.
+
+**What it starts.** The whole system (PostgreSQL, the FastAPI service and the web interface) if it can: in Docker Desktop
+if that is running, otherwise on a local PostgreSQL 15+ (Postgres.app or Homebrew) with Python 3.11+, which it offers to
+install if Homebrew is there. If neither is available it starts the web interface on its own, on a mock API in the
+browser with the same screens, rules and sample data. To choose: `scripts/start.sh docker`, `native` or `mock`.
+
+The web interface runs on Node.js 20.9+; if there is none, the launcher downloads the official build from nodejs.org into
+`.tools/`, checks it, and uses it only for this folder. Outside clinic hours the demo clock starts at 09:12 on a
+weekday, so that the daily queue has patients in it (`HACMS_DEMO_NOW=off` uses the real time).
+
+For the whole system, it creates `.env` with a random `API_SECRET_KEY`, applies the migrations, loads the synthetic
+data, starts the API on http://localhost:8000 (documentation at `/docs`) and the web interface on http://localhost:3000,
+and opens the browser. Sign in as `dana.whitfield@example.test` with the password `hacms-demo`; the sign-in page lists
+every demonstration account.
 
 **With Docker Compose directly** (any platform, including Windows):
 
@@ -185,20 +200,33 @@ cp .env.example .env       # set API_SECRET_KEY, e.g. openssl rand -hex 32
 docker compose up --build  # http://localhost:3000
 ```
 
-**The web interface on its own**, on its built-in mock API (Node.js only, no database):
+**The web interface on its own** by hand, on any platform including Windows, with Node.js 20.9+:
 
 ```bash
-scripts/start.sh mock      # or: cd frontend && npm ci && npm run dev
+cd frontend && npm ci && npm run dev
 ```
+
+**Backing up and restoring the demonstration database**, in Docker or on a local PostgreSQL:
+
+```bash
+scripts/database.sh backup                               # saves backups/hacms-<date>-<time>.dump
+scripts/database.sh restore backups/hacms-<date>-<time>.dump
+```
+
+A restore replaces everything, asks first, and changes nothing if it fails part-way. Stop the API before a restore and
+start it afterwards. The sample data is made again each day; to open a backup from another day, start on that day with
+the command the script prints.
 
 **Tests**
 
 ```bash
-cd backend && python -m pytest tests -q   # 110 tests; the integration tests need PostgreSQL (TEST_DATABASE_URL)
-cd frontend && npm test                   # 20 business-rule tests for the mock API
+cd backend && python -m pytest tests -q   # 120 tests; the integration tests need PostgreSQL (TEST_DATABASE_URL)
+cd frontend && npm test                   # 22 business-rule tests for the mock API
 ```
 
-GitHub Actions runs both suites on every pull request, the back end against a PostgreSQL 16 service.
+GitHub Actions runs both suites on every pull request, the back end against a PostgreSQL 16 service. When something that
+affects starting changes, it also starts the whole system in Docker and on a Mac, signs in, and backs up and restores the
+database (`.github/workflows/start.yml`).
 
 The API's guide (settings, design, decisions, routes) is in [backend/README.md](backend/README.md); the front end's
 (screens, demonstrating the six acceptance scenarios, the mock API) is in [frontend/README.md](frontend/README.md).
@@ -218,6 +246,8 @@ database/
   migrations/  versioned SQL schema: 001 initial, 002 KPI views, 003 status values, 004 workflow, 005 KPI views v2
   seed/        the original pandas seed generator and KPI cross-check
 scripts/       start.sh: launcher for the whole system, Docker or native, or the mock-only front end
+               database.sh: backup and restore · check_running.sh: signs in and checks a running system
+Start HACMS.command  the launcher, to double-click on a Mac
 docker-compose.yml  PostgreSQL, API and web interface
 docs/
   proposal/     Assessment 2 — project proposal

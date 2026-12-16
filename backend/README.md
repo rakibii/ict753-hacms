@@ -26,7 +26,7 @@ uvicorn app.main:app --reload       # http://localhost:8000, interactive documen
 | `python -m app.cli seed` | Replaces all data with a fresh synthetic dataset built around today (about 5 seconds) |
 | `python -m app.cli seed --if-stale` | Seeds only when there is no data, or when it was generated on another day |
 | `python -m app.cli setup` | Migrate, then seed if empty: what the launchers run |
-| `python -m pytest tests -q` | 110 tests: 51 rule tests with no database, 59 integration tests against PostgreSQL |
+| `python -m pytest tests -q` | 120 tests: 51 rule tests with no database, 69 integration tests against PostgreSQL |
 
 Integration tests use `TEST_DATABASE_URL` (default `postgresql://hacms:hacms@localhost:5432/hacms_test`); the
 database's name must contain `test`, because its schema is rebuilt. Without PostgreSQL they are skipped.
@@ -82,6 +82,10 @@ also answered 409. A test runs two bookings in parallel threads to show it.
 copy of the database cannot be used to sign in. Sessions end after the policy's idle time (30 minutes), on sign-out,
 or when the account is disabled. After five failed attempts the account locks until an administrator resets it.
 
+**One-time passwords.** A new account, or one an administrator resets, starts on a password that is shown once. Until its
+owner replaces it with `POST /auth/password`, every other route answers 403. A change ends the person's other sessions,
+and a wrong current password counts as a failed sign-in.
+
 **History is append-only.** Triggers refuse UPDATE and DELETE on `attendance_event`, `audit_event` and
 `scenario_run` (NFR-4).
 
@@ -115,13 +119,13 @@ The full contract, with request and response shapes, is at `/docs` while the API
 
 | Area | Routes |
 |---|---|
-| Sign-in | `POST /auth/login`, `POST /auth/logout`, `GET /me`, `GET /auth/demo-accounts` |
+| Sign-in | `POST /auth/login`, `POST /auth/logout`, `POST /auth/password`, `GET /me`, `GET /auth/demo-accounts` |
 | Reception | `GET /dashboard/today`, `GET /slots`, `POST /appointments`, `GET /appointments/{id}`, `GET /appointments/{id}/history`, `POST /appointments/{id}/reschedule`, `/cancel`, `/check-in`, `/outcome` |
 | Patients and follow-ups | `GET, POST /patients`, `GET /patients/{id}`, `GET /follow-ups`, `POST /follow-ups/{id}/close`, `GET /attendance` |
 | Reminders | `GET /reminders`, `POST /reminders/requeue` |
 | Schedule | `GET /calendar`, `GET /me/sessions`, `GET /services`, `GET /providers`, `GET /clinics`, `GET /settings` |
 | Manager | `PATCH /services/{id}`, `POST /services`, `PATCH /clinics/{id}/hours`, `GET, PUT /providers/{id}/roster`, `POST /providers/{id}/leave`, `GET /leave/{id}/conflicts`, `POST /leave/{id}/apply` |
-| Analytics | `GET /kpis`, `GET /kpis/breakdown`, `GET /kpis/export.csv`, `GET /scenarios/baseline`, `GET, POST /scenarios`, `GET /scenarios/{id}`, `GET /scenarios/{id}/export.csv` |
+| Analytics | `GET /kpis` and `GET /kpis/export.csv` (by clinic, service, provider, weekday, lead time and period), `GET /kpis/breakdown`, `GET /scenarios/baseline`, `GET, POST /scenarios`, `GET /scenarios/{id}`, `GET /scenarios/{id}/export.csv` |
 | Administration | `GET, POST /users`, `GET, PATCH /users/{id}`, `POST /users/{id}/reset-password`, `/disable`, `/enable`, `GET /roles/permissions`, `POST /clinics`, `POST /providers`, `PATCH /settings`, `GET /settings/changes`, `GET /audit`, `GET /audit/export.csv` |
 | Demo tools | `GET /demo/state`, `POST /demo/race`, `GET /demo/other-clinic-appointment`, `POST /demo/reset` |
 | Meta | `GET /health` |
