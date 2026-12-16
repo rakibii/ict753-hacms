@@ -186,3 +186,14 @@ export function describeAssumptions(
 
 /** Service names shared by every clinic, used by the analytics filters. */
 export const SERVICE_NAMES = ["Initial consultation", "Review", "Physiotherapy"];
+
+/** Booking lead times, as the analytics filter and the breakdown use them. `key` is what a request sends. */
+export const LEAD_BANDS: { key: string; band: string; min: number; max: number }[] = [
+  { key: "0-2", band: "0–2 days", min: 0, max: 2 },
+  { key: "3-7", band: "3–7 days", min: 3, max: 7 },
+  { key: "8-14", band: "8–14 days", min: 8, max: 14 },
+  { key: "15-28", band: "15–28 days", min: 15, max: 28 },
+  { key: "29-plus", band: "29+ days", min: 29, max: Number.POSITIVE_INFINITY },
+];
+
+export const WEEKDAY_NAMES = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];

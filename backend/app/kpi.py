@@ -12,6 +12,10 @@ so every screen compares clinics on the same basis (FR-9, acceptance scenario 4)
 Available minutes are rostered minutes less breaks, the walk-in hold and leave, frozen per
 day in provider_capacity_day. A period always ends yesterday, so today's open appointments
 never count.
+
+Clinic, provider, weekday and period filter both sides of utilisation. A service or a booking
+lead time describes appointments, not rostered time, so those two filter the occupied minutes
+only: utilisation is then the share of the available time that those appointments used.
 """
 from __future__ import annotations
 
@@ -41,6 +45,8 @@ LEAD_BANDS: list[tuple[str, int, float]] = [
     ("15–28 days", 15, 28),
     ("29+ days", 29, float("inf")),
 ]
+# How a request names a band: ?lead=8-14
+LEAD_KEYS = {"0-2": 0, "3-7": 1, "8-14": 2, "15-28": 3, "29-plus": 4}
 
 
 def period_range(today: str, period: str) -> tuple[str, str, str]:
@@ -72,7 +78,7 @@ class Data:
 
 
 def collect(conn: Connection, clinics: list[int], service: str, start: str, end: str,
-            provider_id: int | None = None) -> Data:
+            provider_id: int | None = None, weekday: int | None = None, lead: str = "all") -> Data:
     """Outcomes, available minutes and unserved requests for [start, end), filtered."""
     if not clinics:
         return Data([], [], [])
@@ -87,6 +93,15 @@ def collect(conn: Connection, clinics: list[int], service: str, start: str, end:
     if provider_id is not None:
         where.append("provider_id = :provider")
         params["provider"] = provider_id
+    if weekday is not None:
+        where.append("weekday = :weekday")
+        params["weekday"] = weekday
+    if lead != "all":
+        _, params["lead_min"], longest = LEAD_BANDS[LEAD_KEYS[lead]]
+        where.append("lead_days >= :lead_min")
+        if longest != float("inf"):
+            where.append("lead_days <= :lead_max")
+            params["lead_max"] = longest
     records = [
         Rec(r["clinic_id"], r["provider_id"], r["service_name"], r["day"].isoformat(), r["weekday"], r["hour"],
             r["lead_days"], r["status"], r["scheduled_minutes"], r["reminder_sent"],
@@ -101,6 +116,8 @@ def collect(conn: Connection, clinics: list[int], service: str, start: str, end:
     cap_where = ["d.day >= :start", "d.day < :end", "d.clinic_id = ANY(:clinics)"]
     if provider_id is not None:
         cap_where.append("d.provider_id = :provider")
+    if weekday is not None:
+        cap_where.append("EXTRACT(ISODOW FROM d.day) = :weekday")
     if service != "all":
         cap_where.append("""EXISTS (SELECT 1 FROM provider_service ps JOIN service s ON s.service_id = ps.service_id
                                     WHERE ps.provider_id = d.provider_id AND s.name = :service)""")

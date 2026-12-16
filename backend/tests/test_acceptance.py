@@ -267,6 +267,56 @@ def test_scenario_4_two_clinics_compared_on_the_same_definitions(as_user, databa
             assert monthly["rates"][str(cid)] == pytest.approx(float(view[(cid, month)]["no_show_rate_pct"]) / 100, abs=5e-5)
 
 
+def test_kpis_filter_by_provider_weekday_and_lead_time(as_user):
+    """FR-9: each filter splits the same appointments, and agrees with the breakdown of the clinic."""
+    marcus = as_user(MARCUS)
+    whole = marcus.get("/kpis?clinics=1").json()
+    detail = marcus.get("/kpis/breakdown?clinic=1").json()
+    assert [whole[key] for key in ("provider", "weekday", "lead")] == [None, None, "all"]
+    assert {p["clinicId"] for p in whole["providers"]} == {1}
+
+    by_provider = {p["id"]: marcus.get(f"/kpis?clinics=1&provider={p['id']}").json()["totals"] for p in whole["providers"]}
+    assert sum(t["eligible"] for t in by_provider.values()) == whole["totals"]["eligible"]
+    for row in detail["byProvider"]:
+        totals = by_provider[row["providerId"]]
+        assert totals["eligible"] == row["appointments"]
+        for key in ("noShowRate", "utilisation", "unusedHours"):
+            assert totals[key] == pytest.approx(row[key])
+
+    by_weekday = [marcus.get(f"/kpis?clinics=1&weekday={day}").json() for day in range(1, 8)]
+    assert sum(k["totals"]["eligible"] for k in by_weekday) == whole["totals"]["eligible"]
+    assert sum(k["totals"]["unusedHours"] for k in by_weekday) == pytest.approx(whole["totals"]["unusedHours"])
+    assert [k["byWeekday"] for k in by_weekday if k["byWeekday"]] == [[d] for d in whole["byWeekday"]]
+
+    by_lead = [marcus.get(f"/kpis?clinics=1&lead={key}").json()["totals"] for key in ("0-2", "3-7", "8-14", "15-28", "29-plus")]
+    for totals, band in zip(by_lead, detail["byLead"], strict=True):
+        assert totals["eligible"] == band["eligible"] and totals["noShowRate"] == pytest.approx(band["rate"])
+    # Rostered time has no lead time, so the bands' shares of it add up to the clinic's utilisation.
+    assert sum(t["utilisation"] for t in by_lead) == pytest.approx(whole["totals"]["utilisation"])
+
+    both = marcus.get("/kpis?clinics=1&provider=1&weekday=1&lead=8-14").json()
+    assert 0 < both["totals"]["eligible"] < by_provider[1]["eligible"]
+
+
+@pytest.mark.parametrize("query, field", [("provider=999", "provider"), ("provider=abc", "provider"), ("weekday=8", "weekday"),
+                                          ("weekday=0", "weekday"), ("lead=10", "lead")])
+def test_kpi_filters_refuse_values_that_do_not_exist(as_user, query, field):
+    res = as_user(MARCUS).get(f"/kpis?clinics=1&{query}")
+    assert res.status_code == 422 and res.json()["field"] == field
+
+
+def test_kpi_provider_must_be_at_a_selected_clinic(as_user):
+    marcus = as_user(MARCUS)
+    gosford = next(p["id"] for p in marcus.get("/kpis?clinics=2").json()["providers"])
+    assert marcus.get(f"/kpis?clinics=2&provider={gosford}").status_code == 200
+    assert marcus.get(f"/kpis?clinics=1&provider={gosford}").status_code == 422
+
+
+def test_kpi_export_names_its_filters(as_user):
+    text_ = as_user(MARCUS).get("/kpis/export.csv?clinics=1&provider=1&weekday=2&lead=29-plus").text
+    assert "service: all · provider: Provider 01 · weekday: Tuesday · lead time: 29+ days" in text_.splitlines()[0]
+
+
 def test_kpi_export_is_csv(as_user):
     res = as_user(MARCUS).get("/kpis/export.csv?clinics=1,2")
     assert res.status_code == 200 and res.headers["content-type"].startswith("text/csv")

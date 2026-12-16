@@ -426,6 +426,11 @@ export interface KpiResponse {
   to: string;
   clinics: number[];
   service: string;
+  provider: number | null;
+  weekday: number | null;
+  lead: string;
+  /** Providers at the selected clinics, for the provider filter. */
+  providers: { id: number; clinicId: number; code: string }[];
   totals: KpiValues;
   perClinic: { clinicId: number; name: string; shortName: string; kpi: KpiValues }[];
   byWeekday: { weekday: string; rate: number; eligible: number }[];

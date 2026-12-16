@@ -99,6 +99,11 @@ class LoginIn(Model):
     password: Optional[str] = None
 
 
+class PasswordIn(Model):
+    currentPassword: Optional[str] = None
+    newPassword: Optional[str] = None
+
+
 class LoginResult(Model):
     token: str
     user: SessionUser
@@ -543,12 +548,22 @@ class MonthRates(Model):
     rates: dict[int, Optional[float]]
 
 
+class KpiProvider(Model):
+    id: int
+    clinicId: int
+    code: str
+
+
 class KpiResponse(Model):
     periodLabel: str
     from_: str = Field(alias="from")
     to: str
     clinics: list[int]
     service: str
+    provider: Optional[int]
+    weekday: Optional[int]
+    lead: str
+    providers: list[KpiProvider]
     totals: KpiValues
     perClinic: list[ClinicKpi]
     byWeekday: list[WeekdayRate]

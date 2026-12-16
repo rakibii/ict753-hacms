@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import json
-from typing import Any
+from dataclasses import dataclass
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import PlainTextResponse
 
 from .. import cache, capacity, clock
@@ -12,7 +13,10 @@ from ..context import Actor, Ctx, signed_in, unit
 from ..db import row, rows
 from ..errors import fail
 from ..fmt import describe_assumptions
-from ..kpi import collect, kpi_values, no_show_by_lead, no_show_by_month, no_show_by_weekday, period_range
+from ..kpi import (
+    LEAD_BANDS, LEAD_KEYS, WEEKDAY_NAMES, collect, kpi_values, no_show_by_lead, no_show_by_month, no_show_by_weekday,
+    period_range,
+)
 from ..scenario import baseline_stats, run_model
 from ..schemas import BreakdownResponse, KpiResponse, ScenarioBaseline, ScenarioIn, ScenarioRun
 from ..util import js_round
@@ -37,33 +41,74 @@ def _today(ctx: Ctx) -> str:
     return clock.day_key(ctx.now, ctx.tz)
 
 
-def _kpis(ctx: Ctx, clinics: list[int], service: str, period: str) -> dict[str, Any]:
+@dataclass(frozen=True)
+class KpiFilter:
+    """What GET /kpis and its CSV are filtered by (FR-9)."""
+    clinics: tuple[int, ...]
+    service: str = "all"
+    period: str = "12m"
+    provider: int | None = None
+    weekday: int | None = None
+    lead: str = "all"
+
+
+def _parse_filter(ctx: Ctx, clinics: str | None, service: str | None, period: str | None, provider: str | None,
+                  weekday: str | None, lead: str | None) -> KpiFilter:
+    ids = _parse_clinics(ctx, clinics)
+
+    def whole(raw: str | None) -> int | None:
+        if raw in (None, "", "all"):
+            return None
+        return int(raw) if raw.isascii() and raw.isdigit() else -1
+
+    provider_id, day = whole(provider), whole(weekday)
+    if provider_id is not None and (provider_id not in ctx.ref.providers or ctx.ref.providers[provider_id].clinic_id not in ids):
+        fail(422, "Choose a provider at one of the selected clinics.", field="provider")
+    if day is not None and not 1 <= day <= 7:
+        fail(422, "Choose a weekday from 1 (Monday) to 7 (Sunday).", field="weekday")
+    lead = lead or "all"
+    if lead != "all" and lead not in LEAD_KEYS:
+        fail(422, f"Choose a lead time: {', '.join(LEAD_KEYS)}.", field="lead")
+    return KpiFilter(tuple(ids), service or "all", period or "12m", provider_id, day, lead)
+
+
+ProviderParam = Annotated[str | None, Query(description="A provider's id, at one of the selected clinics")]
+WeekdayParam = Annotated[str | None, Query(description="1 (Monday) to 7 (Sunday)")]
+LeadParam = Annotated[str | None, Query(description="Days from booking to appointment: 0-2, 3-7, 8-14, 15-28 or 29-plus")]
+
+
+def _kpis(ctx: Ctx, f: KpiFilter) -> dict[str, Any]:
     today = _today(ctx)
+    clinics = list(f.clinics)
 
     def compute() -> dict[str, Any]:
-        start, end, label = period_range(today, period)
-        data = collect(ctx.conn, clinics, service, start, end)
+        start, end, label = period_range(today, f.period)
+        data = collect(ctx.conn, clinics, f.service, start, end, f.provider, f.weekday, f.lead)
         per_clinic = []
         for cid in clinics:
             c = ctx.ref.clinics[cid]
             recs = [r for r in data.records if r.c == cid]
             avail = [a for a in data.avail if a[0] == cid]
             per_clinic.append({"clinicId": cid, "name": c.name, "shortName": c.short_name, "kpi": kpi_values(recs, avail)})
-        return {"periodLabel": label, "from": start, "to": end, "clinics": clinics, "service": service,
+        return {"periodLabel": label, "from": start, "to": end, "clinics": clinics, "service": f.service,
+                "provider": f.provider, "weekday": f.weekday, "lead": f.lead,
+                "providers": [{"id": p.id, "clinicId": cid, "code": p.code}
+                              for cid in clinics for p in ctx.ref.providers_at(cid)],
                 "totals": kpi_values(data.records, data.avail), "perClinic": per_clinic,
                 "byWeekday": no_show_by_weekday(data.records), "byMonth": no_show_by_month(data.records, clinics)}
 
     capacity.freeze_until(ctx.conn, ctx.ref, today)
-    return cache.cached(("kpis", tuple(clinics), service, period, today), compute)
+    return cache.cached(("kpis", f, today), compute)
 
 
 @router.get("/kpis", response_model=KpiResponse, response_model_by_alias=True,
-            summary="No-show, utilisation and booking measures for clinics, a service and a period")
+            summary="No-show, utilisation and booking measures by clinic, service, provider, weekday, lead time and period")
 def get_kpis(clinics: str | None = None, service: str | None = None, period: str | None = None,
+             provider: ProviderParam = None, weekday: WeekdayParam = None, lead: LeadParam = None,
              user: Actor = Depends(signed_in)) -> dict[str, Any]:
     with unit(user) as ctx:
         ctx.require("analytics:read", entity="kpis", entity_id=clinics or "all")
-        return _kpis(ctx, _parse_clinics(ctx, clinics), service or "all", period or "12m")
+        return _kpis(ctx, _parse_filter(ctx, clinics, service, period, provider, weekday, lead))
 
 
 @router.get("/kpis/breakdown", response_model=BreakdownResponse, summary="Measures by provider and by booking lead time for one clinic")
@@ -100,14 +145,18 @@ def get_breakdown(clinic: str | None = None, service: str | None = None, period:
         return cache.cached(("breakdown", clinic_id, service, start, end), compute)
 
 
-@router.get("/kpis/export.csv", response_class=PlainTextResponse, summary="The KPI table as CSV")
+@router.get("/kpis/export.csv", response_class=PlainTextResponse, summary="The KPI table as CSV, with the same filters")
 def export_kpis(clinics: str | None = None, service: str | None = None, period: str | None = None,
+                provider: ProviderParam = None, weekday: WeekdayParam = None, lead: LeadParam = None,
                 user: Actor = Depends(signed_in)) -> PlainTextResponse:
     with unit(user) as ctx:
         ctx.require("analytics:read", entity="kpis", entity_id="export")
-        ids = _parse_clinics(ctx, clinics)
-        service = service or "all"
-        k = _kpis(ctx, ids, service, period or "12m")
+        f = _parse_filter(ctx, clinics, service, period, provider, weekday, lead)
+        k = _kpis(ctx, f)
+        filters = " · ".join([f"service: {f.service}",
+                              f"provider: {ctx.ref.providers[f.provider].code if f.provider else 'all'}",
+                              f"weekday: {WEEKDAY_NAMES[f.weekday] if f.weekday else 'all'}",
+                              f"lead time: {LEAD_BANDS[LEAD_KEYS[f.lead]][0] if f.lead != 'all' else 'all'}"])
 
         def pct(v: float) -> str:
             return to_fixed(v * 100, 2)
@@ -116,13 +165,13 @@ def export_kpis(clinics: str | None = None, service: str | None = None, period: 
             return [name, v["eligible"], pct(v["noShowRate"]), pct(v["utilisation"]), js_round(v["unusedHours"]),
                     pct(v["cancellationRate"]), to_fixed(v["medianLeadDays"], 1), to_fixed(v["averageDelayMinutes"], 1)]
 
-        table = [[f"# HACMS KPI export · {k['periodLabel']} ({k['from']} to {k['to']}, end exclusive) · service: {service} "
+        table = [[f"# HACMS KPI export · {k['periodLabel']} ({k['from']} to {k['to']}, end exclusive) · {filters} "
                   "· synthetic data"],
                  ["clinic", "eligible_appointments", "no_show_rate_pct", "utilisation_pct", "unused_hours",
                   "cancellation_rate_pct", "median_lead_days", "average_delay_minutes"],
                  *[line(c["name"], c["kpi"]) for c in k["perClinic"]],
                  line("All selected clinics", k["totals"])]
-        ctx.audit("analytics:export", "kpis", ",".join(map(str, ids)), "allowed", None)
+        ctx.audit("analytics:export", "kpis", ",".join(map(str, f.clinics)), "allowed", None)
         return PlainTextResponse(csv_text(table), media_type="text/csv; charset=utf-8")
 
 

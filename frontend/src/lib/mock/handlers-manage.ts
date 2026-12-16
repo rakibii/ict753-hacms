@@ -4,7 +4,7 @@
  * (scenario 5).
  */
 import type { BreakdownResponse, KpiResponse, LeaveConflicts, LeaveDecision, LeaveResult, RosterDay, RosterView, ScenarioAssumptions, ScenarioRun } from "../types";
-import { fmtTime } from "../format";
+import { LEAD_BANDS, WEEKDAY_NAMES, fmtTime } from "../format";
 import { HOUR, addDaysKey, dayKey, hmToMinutes, minutesOfDay, overlaps, startOfWeekKey } from "../time";
 import { HttpError, addEvent, addFollowUp, audit, bool, fail, num, requirePerm, str, withdrawReminder, type Ctx, type Handler } from "./core";
 import { clinicOf, findOverlap, invalidate, memo, providerOf, rosteredMinutes, serviceMinutes, serviceOf, slotProblem, toView } from "./domain";
@@ -376,20 +376,50 @@ function parseClinics(ctx: Ctx, raw: string | null): number[] {
   return ids.length ? [...new Set(ids)].sort() : ctx.db.clinics.map((c) => c.id);
 }
 
-function kpis(ctx: Ctx, clinics: number[], service: string, period: string): KpiResponse {
+/** What GET /kpis and its CSV are filtered by (FR-9). */
+interface KpiQuery {
+  clinics: number[];
+  service: string;
+  period: string;
+  provider: number | null;
+  weekday: number | null;
+  lead: string;
+}
+
+function parseKpiQuery(ctx: Ctx, query: URLSearchParams): KpiQuery {
+  const clinics = parseClinics(ctx, query.get("clinics"));
+  const whole = (raw: string | null) => (!raw || raw === "all" ? null : /^\d+$/.test(raw) ? Number(raw) : -1);
+  const provider = whole(query.get("provider"));
+  const weekday = whole(query.get("weekday"));
+  const lead = query.get("lead") || "all";
+  if (provider != null && !ctx.db.providers.some((x) => x.id === provider && clinics.includes(x.clinicId)))
+    fail(422, "Choose a provider at one of the selected clinics.", { field: "provider" });
+  if (weekday != null && (weekday < 1 || weekday > 7)) fail(422, "Choose a weekday from 1 (Monday) to 7 (Sunday).", { field: "weekday" });
+  if (lead !== "all" && !LEAD_BANDS.some((b) => b.key === lead))
+    fail(422, `Choose a lead time: ${LEAD_BANDS.map((b) => b.key).join(", ")}.`, { field: "lead" });
+  return { clinics, service: query.get("service") || "all", period: query.get("period") || "12m", provider, weekday, lead };
+}
+
+function kpis(ctx: Ctx, q: KpiQuery): KpiResponse {
   const db = ctx.db;
-  const { from, to, label } = periodRange(todayKey(ctx), period);
-  const data = collect(db, { clinics, service, from, to });
+  const { clinics, service, provider, weekday, lead } = q;
+  const { from, to, label } = periodRange(todayKey(ctx), q.period);
+  const filter = { service, from, to, providerId: provider ?? undefined, weekday: weekday ?? undefined, lead };
+  const data = collect(db, { ...filter, clinics });
   return {
     periodLabel: label,
     from,
     to,
     clinics,
     service,
+    provider,
+    weekday,
+    lead,
+    providers: clinics.flatMap((id) => db.providers.filter((x) => x.clinicId === id).map((x) => ({ id: x.id, clinicId: id, code: x.code }))),
     totals: kpiValues(data.records, data.avail),
     perClinic: clinics.map((id) => {
       const c = clinicOf(db, id);
-      const one = collect(db, { clinics: [id], service, from, to });
+      const one = collect(db, { ...filter, clinics: [id] });
       return { clinicId: id, name: c.name, shortName: c.shortName, kpi: kpiValues(one.records, one.avail) };
     }),
     byWeekday: noShowByWeekday(data.records),
@@ -399,10 +429,8 @@ function kpis(ctx: Ctx, clinics: number[], service: string, period: string): Kpi
 
 const getKpis: Handler = (ctx, _p, req) => {
   requirePerm(ctx, "analytics:read", {}, "kpis", req.query.get("clinics") ?? "all");
-  const clinics = parseClinics(ctx, req.query.get("clinics"));
-  const service = req.query.get("service") || "all";
-  const period = req.query.get("period") || "12m";
-  return memo(ctx.db, `kpis:${clinics}:${service}:${period}:${todayKey(ctx)}`, () => kpis(ctx, clinics, service, period));
+  const q = parseKpiQuery(ctx, req.query);
+  return memo(ctx.db, `kpis:${JSON.stringify(q)}:${todayKey(ctx)}`, () => kpis(ctx, q));
 };
 
 const getBreakdown: Handler = (ctx, _p, req) => {
@@ -449,9 +477,14 @@ export function toCsv(rows: (string | number)[][]): string {
 
 const exportKpis: Handler = (ctx, _p, req) => {
   requirePerm(ctx, "analytics:read", {}, "kpis", "export");
-  const clinics = parseClinics(ctx, req.query.get("clinics"));
-  const service = req.query.get("service") || "all";
-  const k = kpis(ctx, clinics, service, req.query.get("period") || "12m");
+  const q = parseKpiQuery(ctx, req.query);
+  const k = kpis(ctx, q);
+  const filters = [
+    `service: ${q.service}`,
+    `provider: ${k.providers.find((x) => x.id === q.provider)?.code ?? "all"}`,
+    `weekday: ${q.weekday ? WEEKDAY_NAMES[q.weekday] : "all"}`,
+    `lead time: ${LEAD_BANDS.find((b) => b.key === q.lead)?.band ?? "all"}`,
+  ].join(" · ");
   const pct = (v: number) => (v * 100).toFixed(2);
   const header = ["clinic", "eligible_appointments", "no_show_rate_pct", "utilisation_pct", "unused_hours", "cancellation_rate_pct", "median_lead_days", "average_delay_minutes"];
   const row = (name: string, v: KpiResponse["totals"]) => [
@@ -465,12 +498,12 @@ const exportKpis: Handler = (ctx, _p, req) => {
     v.averageDelayMinutes.toFixed(1),
   ];
   const csv = toCsv([
-    [`# HACMS KPI export · ${k.periodLabel} (${k.from} to ${k.to}, end exclusive) · service: ${service} · synthetic data`],
+    [`# HACMS KPI export · ${k.periodLabel} (${k.from} to ${k.to}, end exclusive) · ${filters} · synthetic data`],
     header,
     ...k.perClinic.map((c) => row(c.name, c.kpi)),
     row("All selected clinics", k.totals),
   ]);
-  audit(ctx, { action: "analytics:export", entity: "kpis", entityId: clinics.join(","), outcome: "allowed", clinicId: null });
+  audit(ctx, { action: "analytics:export", entity: "kpis", entityId: q.clinics.join(","), outcome: "allowed", clinicId: null });
   return { __text: csv };
 };
 
