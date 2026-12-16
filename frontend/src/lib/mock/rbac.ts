@@ -1,8 +1,8 @@
 /**
  * Role-based access control for the mock API.
  *
- * Mirrors backend/app/rbac.py and adds the three permissions the Users and
- * roles design shows (service:manage, masterdata:manage, settings:manage).
+ * Mirrors backend/app/rbac.py, including the three permissions the Users and
+ * roles design added (service:manage, masterdata:manage, settings:manage).
  * The interface also hides what a role cannot do, but that is convenience
  * only: every request is checked here, the way the API checks it.
  */

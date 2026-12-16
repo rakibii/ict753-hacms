@@ -6,8 +6,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { handle } from "@/lib/mock/server";
 import { _resetCacheForTests, loadDb } from "@/lib/mock/state";
 import { DEMO_PASSWORD } from "@/lib/mock/reference";
+import { LEAD_BANDS } from "@/lib/format";
 import { HOUR, MINUTE, dayKey, setNow } from "@/lib/time";
-import type { AppointmentView, BookingResult, KpiResponse, LeaveConflicts, LeaveResult, ScenarioRun, SlotsResponse } from "@/lib/types";
+import type { AppointmentView, BookingResult, BreakdownResponse, KpiResponse, LeaveConflicts, LeaveResult, LoginResult, ScenarioRun, SlotsResponse } from "@/lib/types";
 
 // Tuesday 8 December 2026, 09:12 local time: the day on the designs.
 const NOW = new Date(2026, 11, 8, 9, 12);
@@ -231,6 +232,32 @@ describe("scenario 4 and 5: analytics and capacity planning", () => {
     expect(k.totals.eligible).toBe(eligible);
   });
 
+  it("filters by provider, weekday and lead time, in step with the breakdown", () => {
+    const token = signIn(MARCUS);
+    const kpis = (query: string) => call("GET", `/kpis?clinics=1&${query}`, token).body as KpiResponse;
+    const whole = kpis("period=12m");
+    const detail = call("GET", "/kpis/breakdown?clinic=1", token).body as BreakdownResponse;
+
+    const byProvider = whole.providers.map((p) => ({ id: p.id, totals: kpis(`provider=${p.id}`).totals }));
+    expect(byProvider.reduce((n, p) => n + p.totals.eligible, 0)).toBe(whole.totals.eligible);
+    for (const row of detail.byProvider) {
+      const { totals } = byProvider.find((p) => p.id === row.providerId)!;
+      expect([totals.eligible, totals.noShowRate, totals.utilisation]).toEqual([row.appointments, row.noShowRate, row.utilisation]);
+    }
+
+    const byWeekday = [1, 2, 3, 4, 5, 6, 7].map((day) => kpis(`weekday=${day}`));
+    expect(byWeekday.reduce((n, k) => n + k.totals.eligible, 0)).toBe(whole.totals.eligible);
+    expect(byWeekday.flatMap((k) => k.byWeekday)).toEqual(whole.byWeekday);
+
+    const byLead = LEAD_BANDS.map((b) => kpis(`lead=${b.key}`).totals);
+    expect(byLead.map((t) => [t.eligible, t.noShowRate])).toEqual(detail.byLead.map((l) => [l.eligible, l.rate]));
+    expect(byLead.reduce((n, t) => n + t.utilisation, 0)).toBeCloseTo(whole.totals.utilisation, 10);
+
+    for (const bad of ["provider=999", "provider=6", "weekday=8", "lead=10"]) expect(call("GET", `/kpis?clinics=1&${bad}`, token).status).toBe(422);
+    const csv = call("GET", "/kpis/export.csv?clinics=1&provider=1&weekday=2&lead=29-plus", token) as { text?: string };
+    expect(csv.text?.split("\n")[0]).toContain("provider: Provider 01 · weekday: Tuesday · lead time: 29+ days");
+  });
+
   it("stores each scenario run with its assumptions and lowers no-shows with more reminders", () => {
     const token = signIn(MARCUS);
     const base = call("GET", "/scenarios/baseline", token).body as { metrics: { noShowRate: number } };
@@ -255,6 +282,24 @@ describe("scenario 6: access control", () => {
     expect(loadDb().appointments.find((a) => a.id === other.id)!.status).toBe("booked");
     const denials = loadDb().audit.filter((e) => e.outcome === "denied" && e.entityId === String(other.id) && e.userId === 1);
     expect(denials.map((e) => e.action)).toEqual(expect.arrayContaining(["appointment:read", "appointment:update"]));
+  });
+
+  it("opens nothing on a one-time password until it is replaced", () => {
+    const priya = signIn(PRIYA);
+    const created = call("POST", "/users", priya, { name: "New Starter", email: "starter@example.test", role: "reception", clinicId: 1 });
+    const otp = (created.body as { oneTimePassword: string }).oneTimePassword;
+    const login = (password: string) => call("POST", "/auth/login", null, { email: "starter@example.test", password });
+    const { token, user } = login(otp).body as LoginResult;
+    expect(user.mustChangePassword).toBe(true);
+    expect(call("GET", "/dashboard/today", token)).toMatchObject({ status: 403, body: { passwordChange: true } });
+
+    const change = (currentPassword: string, newPassword: string) => call("POST", "/auth/password", token, { currentPassword, newPassword });
+    expect(change(otp, "too-short")).toMatchObject({ status: 422, body: { field: "newPassword" } });
+    expect(change("wrong", "a-longer-password")).toMatchObject({ status: 422, body: { field: "currentPassword" } });
+    expect(change(otp, "a-longer-password")).toMatchObject({ status: 200, body: { mustChangePassword: false } });
+    expect(call("GET", "/dashboard/today", token).status).toBe(200);
+    expect(login(otp).status).toBe(401);
+    expect(login("a-longer-password").status).toBe(200);
   });
 
   it("keeps analytics and administration to the roles that need them", () => {

@@ -103,11 +103,22 @@ basis.
 
 | Measure | Definition |
 |---|---|
-| No-show rate | No-show appointments ÷ eligible scheduled appointments |
-| Utilisation | Occupied appointment minutes ÷ available appointment minutes |
-| Cancellation rate | Cancelled appointments ÷ eligible scheduled appointments |
-| Median booking lead time | Median days between booking and appointment |
+| Eligible appointments | Attended + no-show + late-cancelled (cancellations made with notice are left out) |
+| No-show rate | No-show appointments ÷ eligible appointments |
+| Utilisation | Attended (occupied) appointment minutes ÷ available appointment minutes |
+| Available minutes | Rostered minutes less breaks, the walk-in hold and leave, frozen per day once it has passed |
+| Cancellation rate | (Cancelled + late-cancelled) ÷ all scheduled appointments with an outcome |
+| Median booking lead time | Median whole days between booking and appointment, eligible appointments only |
+| Average delay | Mean minutes from scheduled start to the time the patient was seen, where recorded |
 | Unused capacity | Available minutes not occupied |
+| Unserved demand | Booking requests with no slot offered within 14 days |
+
+Each measure is defined once, in `database/migrations/005_kpi_views.sql` and `backend/app/kpi.py`, and a test checks
+that the two agree.
+
+Analytics filters every measure by clinic, service, provider, weekday, booking lead time and period. A service or a lead
+time describes appointments, not rostered time, so with those two filters utilisation is the share of the available
+minutes that the matching appointments used.
 
 The scenario engine estimates the change in utilisation and unserved demand under user-selected
 assumptions. Every scenario result is stored with its assumptions and labelled an **estimate**,
@@ -158,46 +169,86 @@ and native mobile apps.
 
 ## 13. Running it
 
+**Start it** with one line in Terminal on a Mac or Linux. It copies HACMS into your home folder, starts it and opens the
+browser. Nothing has to be installed first:
+
 ```bash
-# API (24 tests, no database needed for the rule tests)
-cd backend
-pip install -r requirements.txt
-API_SECRET_KEY=$(openssl rand -hex 32) python -m pytest tests -q
-API_SECRET_KEY=$(openssl rand -hex 32) uvicorn app.main:app --reload   # docs at /docs
-
-# Database
-psql -f database/migrations/001_initial_schema.sql
-psql -f database/migrations/002_kpi_views.sql
-
-# Synthetic data and the dashboard payload
-cd database/seed
-python generate_seed.py --out ./out
-python build_kpi_summary.py --seed ./out
-
-# Web interface (Next.js) — runs on a built-in mock API until the API is complete
-cd frontend
-npm ci
-npm run dev        # http://localhost:3000, demo password: hacms-demo
-npm test           # business-rule tests for the mock API
+curl -fsSL https://github.com/rakibii/ict753-hacms/archive/refs/heads/main.tar.gz | tar xz -C ~ && bash ~/ict753-hacms-main/scripts/start.sh
 ```
 
-The front end's own guide — demo accounts, how to demonstrate each acceptance scenario, and the API contract the
-FastAPI service needs to meet — is in [frontend/README.md](frontend/README.md).
+Next time, double-click **Start HACMS.command** in that folder (or run `scripts/start.sh`). To update, stop HACMS with
+Ctrl+C and paste the line again. In a git clone, only `scripts/start.sh` is needed.
 
-Demonstration accounts are listed in `backend/app/deps.py`. Get a token from
-`POST /auth/demo-token` with a `user_id`, then call the appointment endpoints with it.
+**What it starts.** The whole system (PostgreSQL, the FastAPI service and the web interface) if it can: in Docker Desktop
+if that is running, otherwise on a local PostgreSQL 15+ (Postgres.app or Homebrew) with Python 3.11+, which it offers to
+install if Homebrew is there. If neither is available it starts the web interface on its own, on a mock API in the
+browser with the same screens, rules and sample data. To choose: `scripts/start.sh docker`, `native` or `mock`.
 
-## 13. Repository layout
+The web interface runs on Node.js 20.9+; if there is none, the launcher downloads the official build from nodejs.org into
+`.tools/`, checks it, and uses it only for this folder. Outside clinic hours the demo clock starts at 09:12 on a
+weekday, so that the daily queue has patients in it (`HACMS_DEMO_NOW=off` uses the real time).
+
+For the whole system, it creates `.env` with a random `API_SECRET_KEY`, applies the migrations, loads the synthetic
+data, starts the API on http://localhost:8000 (documentation at `/docs`) and the web interface on http://localhost:3000,
+and opens the browser. Sign in as `dana.whitfield@example.test` with the password `hacms-demo`; the sign-in page lists
+every demonstration account.
+
+**With Docker Compose directly** (any platform, including Windows):
+
+```bash
+cp .env.example .env       # set API_SECRET_KEY, e.g. openssl rand -hex 32
+docker compose up --build  # http://localhost:3000
+```
+
+**The web interface on its own** by hand, on any platform including Windows, with Node.js 20.9+:
+
+```bash
+cd frontend && npm ci && npm run dev
+```
+
+**Backing up and restoring the demonstration database**, in Docker or on a local PostgreSQL:
+
+```bash
+scripts/database.sh backup                               # saves backups/hacms-<date>-<time>.dump
+scripts/database.sh restore backups/hacms-<date>-<time>.dump
+```
+
+A restore replaces everything, asks first, and changes nothing if it fails part-way. Stop the API before a restore and
+start it afterwards. The sample data is made again each day; to open a backup from another day, start on that day with
+the command the script prints.
+
+**Tests**
+
+```bash
+cd backend && python -m pytest tests -q   # 120 tests; the integration tests need PostgreSQL (TEST_DATABASE_URL)
+cd frontend && npm test                   # 22 business-rule tests for the mock API
+```
+
+GitHub Actions runs both suites on every pull request, the back end against a PostgreSQL 16 service. When something that
+affects starting changes, it also starts the whole system in Docker and on a Mac, signs in, and backs up and restores the
+database (`.github/workflows/start.yml`).
+
+The API's guide (settings, design, decisions, routes) is in [backend/README.md](backend/README.md); the front end's
+(screens, demonstrating the six acceptance scenarios, the mock API) is in [frontend/README.md](frontend/README.md).
+
+## 14. Repository layout
 
 ```
 backend/
-  app/         FastAPI services: auth, RBAC, audit, appointment rules
-  tests/       booking-rule and role-access tests
+  app/         FastAPI service: auth, RBAC, audit, booking rules, KPIs, scenarios, seed data
+  migrations/  Alembic environment that runs the SQL migrations in order
+  tests/       rule tests and integration tests for the six acceptance scenarios
 frontend/
-  src/         Next.js web interface: all 28 screens, mock API, Chart.js charts
+  src/         Next.js web interface: all 28 screens, the mock API, Chart.js charts
   tests/       business-rule tests for the mock API (Vitest)
   prototype/   earlier operational dashboard prototype (opens from disk)
-database/    schema migrations and the synthetic seed-data generator
+database/
+  migrations/  versioned SQL schema: 001 initial, 002 KPI views, 003 status values, 004 workflow, 005 KPI views v2
+  seed/        the original pandas seed generator and KPI cross-check
+scripts/       start.sh: launcher for the whole system, Docker or native, or the mock-only front end
+               database.sh: backup and restore · check_running.sh: signs in and checks a running system
+Start HACMS.command  the launcher, to double-click on a Mac
+docker-compose.yml  PostgreSQL, API and web interface
 docs/
   proposal/     Assessment 2 — project proposal
   design/       Assessment 3 — design and prototype, diagrams
@@ -207,7 +258,7 @@ docs/
 .github/     CI workflow and pull request template
 ```
 
-## 14. Team
+## 15. Team
 
 | Member | Lead role | Backup for |
 |---|---|---|
@@ -218,7 +269,7 @@ docs/
 Each member contributes an equal share and backs up another role, so no single person holds
 critical knowledge.
 
-## 15. How we work
+## 16. How we work
 
 - **Method** — hybrid. Assessment dates are fixed milestones; work between them runs in two-week Scrum-style sprints with a prioritised backlog, sprint planning, a supervisor review and a retrospective.
 - **Board** — tasks live on the GitHub Projects board, each with an owner, a due date and a status.
@@ -227,7 +278,7 @@ critical knowledge.
 - **Meetings** — one online team meeting each week plus the weekly tutorial. Minutes go in `docs/meetings/` within 24 hours, using the template in that folder.
 - **Logs** — each member commits their own weekly activity log to `docs/weekly-logs/`.
 
-## 16. Schedule
+## 17. Schedule
 
 Twelve teaching weeks, 26 October 2026 to 29 January 2027. The 21 December – 3 January break is held
 as a buffer, not planned as working time.
@@ -239,7 +290,7 @@ as a buffer, not planned as working time.
 | Assessment 4 — Project report | Week 11, 18 January 2027 |
 | Assessment 5 — Presentation and demonstration | Week 12, 25 January 2027 |
 
-## 17. Academic integrity
+## 18. Academic integrity
 
 Coursework for ICT753 at King's Own Institute. Generative AI may be used for brainstorming, language
 polishing and formatting, and any such use must be disclosed in the assessment, in line with the

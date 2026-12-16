@@ -1,7 +1,11 @@
-fastapi==0.115.6
-uvicorn[standard]==0.34.0
-pydantic==2.10.4
-passlib[bcrypt]==1.7.4
-PyJWT==2.10.1
-pytest==8.3.4
-httpx==0.28.1
+# HACMS API. Python 3.11 or later (3.12 in Docker and CI).
+fastapi==0.166.0
+uvicorn[standard]==0.56.0
+pydantic==2.14.4
+SQLAlchemy==2.1.10
+psycopg[binary]==3.3.10
+alembic==1.20.1
+bcrypt==5.1.0
+# tests
+pytest==9.2.0
+httpx==0.29.0

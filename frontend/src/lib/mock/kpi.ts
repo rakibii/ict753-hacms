@@ -11,7 +11,13 @@
  *   average delay       = mean minutes from scheduled start to seen, where recorded
  *
  * Available minutes are rostered minutes less breaks and the walk-in hold.
+ *
+ * Clinic, provider, weekday and period filter both sides of utilisation. A
+ * service or a booking lead time describes appointments, not rostered time, so
+ * those two filter the occupied minutes only: utilisation is then the share of
+ * the available time that those appointments used.
  */
+import { LEAD_BANDS, WEEKDAY_NAMES } from "../format";
 import type { KpiValues } from "../types";
 import { DAY, MINUTE, addDaysKey, dayKey, weekdayOfKey } from "../time";
 import { reminderFor, rosteredMinutes } from "./domain";
@@ -24,6 +30,8 @@ export interface KpiFilter {
   from: string; // inclusive day key
   to: string; // exclusive day key
   providerId?: number;
+  weekday?: number; // ISO weekday
+  lead?: string; // a key of LEAD_BANDS or "all"
 }
 
 export interface KpiData {
@@ -54,9 +62,12 @@ export function collect(db: MockDB, filter: KpiFilter): KpiData {
   const svcOk = (name: string) => filter.service === "all" || name === filter.service;
   const provOk = (p: number) => filter.providerId == null || filter.providerId === p;
   const inRange = (key: string) => key >= filter.from && key < filter.to;
+  const dayOk = (key: string) => inRange(key) && (filter.weekday == null || weekdayOfKey(key) === filter.weekday);
+  const band = LEAD_BANDS.find((b) => b.key === filter.lead);
+  const leadOk = (days: number) => !band || (days >= band.min && days <= band.max);
 
-  const records = history.records.filter((r) => inClinic(r.c) && svcOk(r.svc) && provOk(r.p) && inRange(r.day));
-  const avail = history.avail.filter((a) => inClinic(a.c) && provOk(a.p) && inRange(a.day) && (filter.service === "all" || a.services.includes(filter.service)));
+  const records = history.records.filter((r) => inClinic(r.c) && svcOk(r.svc) && provOk(r.p) && dayOk(r.day) && leadOk(r.lead));
+  const avail = history.avail.filter((a) => inClinic(a.c) && provOk(a.p) && dayOk(a.day) && (filter.service === "all" || a.services.includes(filter.service)));
   const unserved = history.unserved.filter((u) => inClinic(u.c) && inRange(u.day));
 
   const serviceName = new Map(db.services.map((s) => [s.id, s.name]));
@@ -64,9 +75,10 @@ export function collect(db: MockDB, filter: KpiFilter): KpiData {
     if (!FINAL.has(a.status)) continue;
     const start = new Date(a.startAt);
     const key = dayKey(start);
-    if (key < history.to || !inRange(key) || !inClinic(a.clinicId) || !provOk(a.providerId)) continue;
+    if (key < history.to || !dayOk(key) || !inClinic(a.clinicId) || !provOk(a.providerId)) continue;
     const svc = serviceName.get(a.serviceId)!;
-    if (!svcOk(svc)) continue;
+    const lead = Math.max(0, Math.floor((start.getTime() - new Date(a.bookedAt).getTime()) / DAY));
+    if (!svcOk(svc) || !leadOk(lead)) continue;
     const reminder = reminderFor(db, a.id);
     records.push({
       c: a.clinicId,
@@ -75,7 +87,7 @@ export function collect(db: MockDB, filter: KpiFilter): KpiData {
       day: key,
       wd: weekdayOfKey(key),
       hour: start.getHours(),
-      lead: Math.max(0, Math.floor((start.getTime() - new Date(a.bookedAt).getTime()) / DAY)),
+      lead,
       st: a.status as HistRecord["st"],
       min: Math.round((new Date(a.endAt).getTime() - start.getTime()) / MINUTE),
       rem: reminder?.status === "sent",
@@ -85,6 +97,7 @@ export function collect(db: MockDB, filter: KpiFilter): KpiData {
 
   const liveFrom = history.to > filter.from ? history.to : filter.from;
   for (let key = liveFrom; key < filter.to; key = addDaysKey(key, 1)) {
+    if (!dayOk(key)) continue;
     for (const provider of db.providers) {
       if (!inClinic(provider.clinicId) || !provOk(provider.id)) continue;
       const services = db.services.filter((s) => s.providerIds.includes(provider.id)).map((s) => s.name);
@@ -141,8 +154,6 @@ export function kpiValues(records: HistRecord[], avail: AvailRecord[]): KpiValue
   };
 }
 
-export const WEEKDAY_NAMES = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-
 export function noShowByWeekday(records: HistRecord[]): { weekday: string; rate: number; eligible: number }[] {
   const out: { weekday: string; rate: number; eligible: number }[] = [];
   for (let wd = 1; wd <= 7; wd += 1) {
@@ -167,14 +178,6 @@ export function noShowByMonth(records: HistRecord[], clinics: number[]): { month
     return { month, label: `${MONTH_SHORT[m - 1]} ${month.slice(2, 4)}`, rates };
   });
 }
-
-export const LEAD_BANDS: { band: string; min: number; max: number }[] = [
-  { band: "0–2 days", min: 0, max: 2 },
-  { band: "3–7 days", min: 3, max: 7 },
-  { band: "8–14 days", min: 8, max: 14 },
-  { band: "15–28 days", min: 15, max: 28 },
-  { band: "29+ days", min: 29, max: Number.POSITIVE_INFINITY },
-];
 
 export function noShowByLead(records: HistRecord[]): { band: string; share: number; rate: number; eligible: number }[] {
   const eligible = records.filter((r) => r.st !== "cancelled");

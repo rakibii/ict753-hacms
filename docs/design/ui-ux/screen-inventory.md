@@ -7,7 +7,7 @@ API calls are proposed FastAPI endpoints: a starting point for the API specifica
 
 | # | Screen | Role | Route | Main API calls |
 |---|---|---|---|---|
-| 01 | Sign in | All | `/login` | `POST /auth/login` |
+| 01 | Sign in | All | `/login`, `/password` | `POST /auth/login`; `POST /auth/password` |
 | 02 | Operational dashboard | Reception | `/dashboard` | `GET /dashboard/today`; `POST /appointments/{id}/check-in` |
 | 03 | New booking | Reception | `/bookings/new` | `GET /slots?service&provider&date`; `POST /appointments` |
 | 04 | Booking rejected | Reception | `/bookings/new` (409 state) | `POST /appointments` returns 409; refresh `GET /slots` |
@@ -23,7 +23,7 @@ API calls are proposed FastAPI endpoints: a starting point for the API specifica
 | 14 | Provider availability | Manager | `/rosters/{providerId}` | `GET`, `PUT /providers/{id}/roster`; `POST /providers/{id}/leave` |
 | 15 | Resolve leave conflicts | Manager | `/rosters/leave/{leaveId}` | `GET /leave/{id}/conflicts`; `POST /leave/{id}/apply` |
 | 16 | Services and slot capacity | Manager | `/services` | `GET`, `POST`, `PATCH /services`; `PATCH /clinics/{id}/hours` |
-| 17 | Management analytics | Manager | `/analytics` | `GET /kpis?clinics&service&period`; `GET /kpis/export.csv` |
+| 17 | Management analytics | Manager | `/analytics` | `GET /kpis?clinics&service&provider&weekday&lead&period`; `GET /kpis/export.csv` |
 | 18 | Provider and lead-time breakdown | Manager | `/analytics/breakdown` | `GET /kpis/breakdown?by=provider` or `by=lead_time` |
 | 19 | Capacity planning | Manager | `/capacity` | `POST /scenarios` (runs and saves) |
 | 20 | Saved scenarios | Manager | `/capacity/scenarios` | `GET /scenarios`; `GET /scenarios/{id}` |

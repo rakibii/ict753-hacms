@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { API_MODE, ApiError, api } from "./api/client";
+import { API_MODE, ApiError, api, onDataChange } from "./api/client";
 
 export interface ApiState<T> {
   data: T | undefined;
@@ -13,8 +13,10 @@ export interface ApiState<T> {
 
 /**
  * Load a resource. Pass null to wait. With live: true the data refreshes when
- * another tab (or this one) changes the mock database, so the dashboard and
- * the status history stay in step.
+ * another tab (or this one) changes data, so the dashboard and the status
+ * history stay in step. The mock API announces every change; with the real API
+ * a change made in this browser is announced to its other tabs, and the screen
+ * also refreshes when it comes back into view and every 20 seconds.
  */
 export function useApi<T>(path: string | null, options: { live?: boolean } = {}): ApiState<T> {
   const [data, setData] = useState<T | undefined>(undefined);
@@ -47,6 +49,31 @@ export function useApi<T>(path: string | null, options: { live?: boolean } = {})
   }, [path, tick]);
 
   const live = Boolean(options.live);
+  useEffect(() => {
+    if (!live || API_MODE !== "live") return;
+    // The real API: refresh when this tab or another one changes data, when the tab comes
+    // back into view, and every 20 seconds for changes made on other computers.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const soon = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => setTick((t) => t + 1), 120);
+    };
+    const off = onDataChange(soon);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") soon();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    const every = setInterval(() => {
+      if (document.visibilityState === "visible") setTick((t) => t + 1);
+    }, 20_000);
+    return () => {
+      off();
+      clearTimeout(timer);
+      clearInterval(every);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [live]);
+
   useEffect(() => {
     if (!live || API_MODE !== "mock") return;
     let unsubscribe: (() => void) | undefined;

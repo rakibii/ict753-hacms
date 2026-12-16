@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
-import { API_MODE, api, onAuthProblem } from "@/lib/api/client";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { API_MODE, api, getServerInfo, onAuthProblem } from "@/lib/api/client";
 import { ROLE_LABEL } from "@/lib/format";
 import { takeFlash } from "@/lib/flash";
 import { NAV, activeHref } from "@/lib/nav";
@@ -43,8 +43,11 @@ function DemoTools({ canTryDenied }: { canTryDenied: boolean }) {
   };
   const reset = async () => {
     setBusy(true);
-    await api.post("/demo/reset");
-    window.location.reload();
+    try {
+      await api.post("/demo/reset");
+    } finally {
+      window.location.reload();
+    }
   };
   const tryDenied = async () => {
     setBusy(true);
@@ -65,7 +68,7 @@ function DemoTools({ canTryDenied }: { canTryDenied: boolean }) {
       </button>
       {open ? (
         <div className="demo-menu" style={{ width: "100%" }}>
-          <p>Mock API only</p>
+          <p>{API_MODE === "mock" ? "Mock API only" : "Demonstration tools"}</p>
           <button type="button" onClick={toggleRace} className={race ? "on" : ""} aria-pressed={race}>
             {race ? "✓ Next booking loses a race (409)" : "Next booking loses a race (409)"}
           </button>
@@ -75,7 +78,7 @@ function DemoTools({ canTryDenied }: { canTryDenied: boolean }) {
             </button>
           ) : null}
           <button type="button" onClick={reset} disabled={busy}>
-            Reset demo data
+            {busy ? "Working…" : "Reset demo data"}
           </button>
         </div>
       ) : null}
@@ -89,9 +92,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [flash, setFlashMessage] = useState<string | null>(null);
+  // After Sign out, the next person starts on their own home page, not on the page the last one left.
+  const signingOut = useRef(false);
 
   useEffect(() => {
-    if (ready && !user) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    if (ready && !user && !signingOut.current) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    if (ready && user?.mustChangePassword) router.replace("/password");
   }, [ready, user, router, pathname]);
 
   useEffect(
@@ -100,6 +106,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         if (status === 401) {
           forget();
           router.replace("/login?reason=expired");
+          return;
+        }
+        if (err.body?.passwordChange) {
+          router.replace("/password");
           return;
         }
         const audit = (err.body?.audit ?? {}) as { action?: string; at?: string };
@@ -119,7 +129,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
   }, [pathname]);
 
-  if (!ready || !user) return <div className="boot">Loading HACMS…</div>;
+  if (!ready || !user || user.mustChangePassword) return <div className="boot">Loading HACMS…</div>;
 
   const active = activeHref(pathname);
   const where = user.clinicShort ?? "all clinics";
@@ -156,13 +166,19 @@ export function AppShell({ children }: { children: ReactNode }) {
                   type="button"
                   className="nav-chip"
                   onClick={async () => {
+                    signingOut.current = true;
                     await signOut();
                     router.replace("/login");
                   }}
                 >
                   Sign out
                 </button>
-                {API_MODE === "mock" ? <DemoTools key={pathname} canTryDenied={user.role === "reception" || user.role === "clinic_manager"} /> : null}
+                <Link href="/password" className="nav-chip">
+                  Password
+                </Link>
+                {API_MODE === "mock" || getServerInfo().demoTools ? (
+                  <DemoTools key={pathname} canTryDenied={user.role === "reception" || user.role === "clinic_manager"} />
+                ) : null}
               </div>
             </div>
           </div>

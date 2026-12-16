@@ -1,0 +1,78 @@
+name: Start
+
+# Starts HACMS the ways the README describes and uses it: the whole system in Docker, then on a Mac that has no
+# Node.js, first without a database and then with Homebrew's PostgreSQL. Runs when something that affects starting
+# changes, or on request from the Actions page.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - "scripts/**"
+      - "Start HACMS.command"
+      - "docker-compose.yml"
+      - "**/Dockerfile"
+      - ".dockerignore"
+      - ".env.example"
+      - "backend/requirements.txt"
+      - "backend/app/cli.py"
+      - "database/migrations/**"
+      - "frontend/package-lock.json"
+      - ".github/workflows/start.yml"
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start everything
+        run: |
+          sed "s/^API_SECRET_KEY=.*/API_SECRET_KEY=$(openssl rand -hex 32)/" .env.example > .env
+          docker compose up --build --detach --wait
+      - name: Use it
+        run: bash scripts/check_running.sh live
+      - name: Back up and restore the database
+        run: |
+          scripts/database.sh backup
+          scripts/database.sh restore backups/*.dump --yes
+          docker compose restart api && sleep 5
+          bash scripts/check_running.sh live
+      - name: Logs
+        if: failure()
+        run: docker compose logs --tail 80
+
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: A Mac without Node.js
+        run: |
+          sudo rm -f /usr/local/bin/node /usr/local/bin/npm /opt/homebrew/bin/node /opt/homebrew/bin/npm
+          mkdir -p "$RUNNER_TEMP/home"
+          /bin/bash --version | head -1
+      - name: Start it with the line from the README, without a database
+        run: |
+          cat > "$RUNNER_TEMP/mac.sh" <<'EOF'
+          # A new user's environment: nothing from the runner's own setup.
+          exec env -i HOME="$RUNNER_TEMP/home" PATH=/usr/bin:/bin:/usr/sbin:/sbin TERM=xterm TZ=Australia/Sydney \
+            COMMIT="$COMMIT" REPO="$GITHUB_REPOSITORY" /bin/bash -c "$1"
+          EOF
+          bash "$RUNNER_TEMP/mac.sh" 'curl -fsSL "https://github.com/$REPO/archive/$COMMIT.tar.gz" | tar xz -C ~ && mv ~/ict753-hacms-* ~/hacms'
+          bash "$RUNNER_TEMP/mac.sh" 'exec bash ~/hacms/scripts/start.sh mock' < /dev/null > start.log 2>&1 &
+          bash "$RUNNER_TEMP/home/hacms/scripts/check_running.sh" mock || { cat start.log; exit 1; }
+          cat start.log
+          "$RUNNER_TEMP/home/hacms/.tools/node/bin/node" --version
+          pkill -INT -f "next" ; sleep 3
+      - name: The whole system, with Homebrew's PostgreSQL
+        run: |
+          brew install postgresql@16 python@3.12 > /dev/null
+          brew services start postgresql@16
+          bash "$RUNNER_TEMP/mac.sh" 'exec bash ~/hacms/scripts/start.sh native' < /dev/null > native.log 2>&1 &
+          bash "$RUNNER_TEMP/home/hacms/scripts/check_running.sh" live || { cat native.log "$RUNNER_TEMP/home/hacms/backend/api.log"; exit 1; }
+          cat native.log
+          bash "$RUNNER_TEMP/mac.sh" 'cd ~/hacms && bash scripts/database.sh backup && bash scripts/database.sh restore backups/*.dump --yes'

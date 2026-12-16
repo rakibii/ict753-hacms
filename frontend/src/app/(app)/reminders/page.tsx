@@ -3,7 +3,7 @@
 /* Screen 12 · Reminder queue. GET /reminders; POST /reminders/requeue. Simulated only. */
 import { useState } from "react";
 import { IconMail } from "@/components/icons";
-import { Callout, Card, EmptyState, Loader, PageHeader, Pill, Stat } from "@/components/ui";
+import { Callout, Card, EmptyState, Loader, PageHeader, Pill, Stat, TableWrap } from "@/components/ui";
 import { api, qs } from "@/lib/api/client";
 import { CHANNEL_LABEL, REMINDER_LABEL, REMINDER_TONE, fmtDateLong, fmtDateTime, fmtInt, fmtPct } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
@@ -83,12 +83,16 @@ export default function RemindersPage() {
                     {message}
                   </p>
                 ) : null}
-                {d.rows.length === 0 ? (
+                {d.rows.length === 0 && stateFilter !== "all" ? (
+                  <EmptyState icon={<IconMail size={22} />} title={`No ${REMINDER_LABEL[stateFilter as keyof typeof REMINDER_LABEL].toLowerCase()} reminders here`}>
+                    None has a send time from three days ago to three days ahead. Choose All states to see the rest of the queue.
+                  </EmptyState>
+                ) : d.rows.length === 0 ? (
                   <EmptyState icon={<IconMail size={22} />} title="Nothing queued">
                     A reminder is queued when an appointment is booked 48 hours or more ahead.
                   </EmptyState>
                 ) : (
-                  <div className="table-wrap">
+                  <TableWrap label="Reminder queue">
                     <table className="table" style={{ minWidth: 640 }}>
                       <thead>
                         <tr>
@@ -119,7 +123,7 @@ export default function RemindersPage() {
                         ))}
                       </tbody>
                     </table>
-                  </div>
+                  </TableWrap>
                 )}
                 <p className="card-foot">Showing send times from three days ago to three days ahead, newest first.</p>
               </Card>

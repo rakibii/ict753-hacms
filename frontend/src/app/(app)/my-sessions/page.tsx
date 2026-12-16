@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { IconLock } from "@/components/icons";
-import { Card, EmptyState, Loader, PageHeader, Pill, Stat, StatusPill } from "@/components/ui";
+import { Card, EmptyState, Loader, PageHeader, Pill, Stat, StatusPill, TableWrap } from "@/components/ui";
 import { ApiError, api } from "@/lib/api/client";
 import { fmtDayLong, fmtTime } from "@/lib/format";
 import { useApi } from "@/lib/hooks";
@@ -81,53 +81,55 @@ export default function MySessionsPage() {
                 {!s.hours ? (
                   <EmptyState title="Not rostered on this day">Your sessions appear here on rostered days.</EmptyState>
                 ) : (
-                  <table className="table">
-                    <tbody>
-                      {s.rows.map((r) =>
-                        r.kind === "free" ? (
-                          <tr key={`free-${r.startAt}`}>
-                            <td className="mono" style={{ width: 80 }}>
-                              {fmtTime(r.startAt)}
-                            </td>
-                            <td className="mono muted" style={{ width: 110 }}>
-                              —
-                            </td>
-                            <td className="muted">Unbooked until {fmtTime(r.endAt)}</td>
-                            <td className="right">
-                              <Pill tone="grey">Free</Pill>
-                            </td>
-                            <td style={{ width: 150 }} />
-                          </tr>
-                        ) : (
-                          <tr key={r.appointment.id}>
-                            <td className="mono" style={{ width: 80 }}>
-                              {fmtTime(r.appointment.startAt)}
-                            </td>
-                            <td className="mono muted" style={{ width: 110 }}>
-                              <Link href={`/appointments/${r.appointment.id}`} style={{ color: "inherit" }}>
-                                {r.appointment.patientCode}
-                              </Link>
-                            </td>
-                            <td className="muted">{r.appointment.serviceName}</td>
-                            <td className="right">
-                              {r.appointment.status === "arrived" ? (
-                                <Pill tone="solid">Arrived {r.appointment.arrivedAt ? fmtTime(r.appointment.arrivedAt) : ""}</Pill>
-                              ) : (
-                                <StatusPill status={r.appointment.status} />
-                              )}
-                            </td>
-                            <td className="right" style={{ width: 150 }}>
-                              {r.canMarkAttended ? (
-                                <button type="button" className="btn btn-primary btn-xs" onClick={() => markAttended(r.appointment.id)} disabled={busy === r.appointment.id}>
-                                  {busy === r.appointment.id ? "Saving…" : "Mark attended"}
-                                </button>
-                              ) : null}
-                            </td>
-                          </tr>
-                        ),
-                      )}
-                    </tbody>
-                  </table>
+                  <TableWrap label="My sessions">
+                    <table className="table">
+                      <tbody>
+                        {s.rows.map((r) =>
+                          r.kind === "free" ? (
+                            <tr key={`free-${r.startAt}`}>
+                              <td className="mono" style={{ width: 80 }}>
+                                {fmtTime(r.startAt)}
+                              </td>
+                              <td className="mono muted" style={{ width: 110 }}>
+                                —
+                              </td>
+                              <td className="muted">Unbooked until {fmtTime(r.endAt)}</td>
+                              <td className="right">
+                                <Pill tone="grey">Free</Pill>
+                              </td>
+                              <td style={{ width: 150 }} />
+                            </tr>
+                          ) : (
+                            <tr key={r.appointment.id}>
+                              <td className="mono" style={{ width: 80 }}>
+                                {fmtTime(r.appointment.startAt)}
+                              </td>
+                              <td className="mono muted" style={{ width: 110 }}>
+                                <Link href={`/appointments/${r.appointment.id}`} style={{ color: "inherit" }}>
+                                  {r.appointment.patientCode}
+                                </Link>
+                              </td>
+                              <td className="muted">{r.appointment.serviceName}</td>
+                              <td className="right">
+                                {r.appointment.status === "arrived" ? (
+                                  <Pill tone="solid">Arrived {r.appointment.arrivedAt ? fmtTime(r.appointment.arrivedAt) : ""}</Pill>
+                                ) : (
+                                  <StatusPill status={r.appointment.status} />
+                                )}
+                              </td>
+                              <td className="right" style={{ width: 150 }}>
+                                {r.canMarkAttended ? (
+                                  <button type="button" className="btn btn-primary btn-xs" onClick={() => markAttended(r.appointment.id)} disabled={busy === r.appointment.id}>
+                                    {busy === r.appointment.id ? "Saving…" : "Mark attended"}
+                                  </button>
+                                ) : null}
+                              </td>
+                            </tr>
+                          ),
+                        )}
+                      </tbody>
+                    </table>
+                  </TableWrap>
                 )}
               </Card>
             </>

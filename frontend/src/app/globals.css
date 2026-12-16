@@ -38,7 +38,7 @@
 
   --nav-bg: #1a1915;
   --nav-text: #a8a397;
-  --nav-label: #7a7566;
+  --nav-label: #8f8a7a;
   --dark-text: #cfcbbe;
   --dark-code: #2e2b25;
 
@@ -368,6 +368,9 @@ textarea {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 20px;
   align-items: start;
+}
+.grid-even.narrow-first {
+  grid-template-columns: minmax(0, 0.72fr) minmax(0, 1fr);
 }
 .grid-12 {
   display: grid;
@@ -903,6 +906,12 @@ textarea {
   border-color: var(--line);
   color: var(--muted);
 }
+/* Inside a sentence, colour alone does not mark a link. */
+.callout p a,
+p.muted a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .callout .grow {
   flex: 1 1 auto;
 }
@@ -1020,6 +1029,11 @@ textarea {
   align-items: center;
   gap: 10px;
   margin-bottom: 22px;
+}
+.filter-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
 }
 .filters .filter-label {
   font-size: 13.5px;
@@ -1452,7 +1466,7 @@ textarea {
   font-family: var(--font-mono);
   font-size: 10.5px;
   letter-spacing: 0.08em;
-  color: #5e5a4e;
+  color: var(--nav-label);
   text-transform: uppercase;
   line-height: 1.8;
   margin: 0;
@@ -1552,7 +1566,6 @@ textarea {
 .cal-block .cal-ref {
   font-family: var(--font-mono);
   font-size: 11px;
-  opacity: 0.85;
 }
 .cal-block.res {
   border-left-color: var(--amber);
@@ -1734,7 +1747,8 @@ textarea {
 
 @media (max-width: 1100px) {
   .grid-main,
-  .grid-even {
+  .grid-even,
+  .grid-even.narrow-first {
     grid-template-columns: minmax(0, 1fr);
   }
   .tiles-4 {
@@ -1805,5 +1819,23 @@ textarea {
   }
   .card {
     padding: 22px 20px;
+  }
+}
+
+@media (max-width: 560px) {
+  .table th,
+  .table td {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+  .table tr > :first-child {
+    padding-left: 18px;
+  }
+  .table tr > :last-child {
+    padding-right: 18px;
+  }
+  .table tr > :last-child:empty {
+    padding-left: 0;
+    width: 0 !important;
   }
 }

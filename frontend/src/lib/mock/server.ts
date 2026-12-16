@@ -108,9 +108,47 @@ function login(req: MockRequest): MockResponse {
   commitDb(db);
 
   const session: MockSession = { token: newToken(), userId: user.id, createdAt: nowIso, lastSeenAt: nowIso };
-  saveSessions([...loadSessions().filter((s) => new Date(s.lastSeenAt).getTime() > Date.now() - 24 * 60 * MINUTE), session]);
+  saveSessions([...loadSessions().filter((s) => new Date(s.lastSeenAt).getTime() > now().getTime() - 24 * 60 * MINUTE), session]);
   const result: LoginResult = { token: session.token, user: sessionUser(db, user) };
   return { status: 200, body: result };
+}
+
+/** Change your own password. As in the API, a wrong current password counts as a failed sign-in. */
+function changePassword(req: MockRequest): MockResponse {
+  const db = cloneDb(loadDb());
+  const user = authenticate(db, req.token).user;
+  const current = String(req.body.currentPassword ?? "");
+  const next = String(req.body.newPassword ?? "");
+  if (!current) fail(422, "Enter your current password.", { field: "currentPassword" });
+  if (next.length < 10) fail(422, "Use at least 10 characters.", { field: "newPassword" });
+  if (new TextEncoder().encode(next).length > 72) fail(422, "Use 72 characters or fewer.", { field: "newPassword" });
+  if (next === current) fail(422, "Choose a password that is different from the current one.", { field: "newPassword" });
+
+  const right = user.password === current;
+  user.failedSignIns = right ? 0 : user.failedSignIns + 1;
+  const locked = user.failedSignIns >= db.settings.lockAfterFailedSignIns;
+  if (right) {
+    user.password = next;
+    user.mustChangePassword = false;
+    user.lockedUntil = null;
+  }
+  // After a change only this session goes on; a locked account has none.
+  if (right || locked) saveSessions(loadSessions().filter((s) => s.userId !== user.id || (right && s.token === req.token)));
+  db.audit.push({
+    id: ++db.seq.audit,
+    at: now().toISOString(),
+    userId: user.id,
+    action: "auth:change_password",
+    entity: "user",
+    entityId: String(user.id),
+    outcome: right ? "allowed" : "denied",
+    clinicId: user.clinicId,
+    ...(right ? {} : { detail: { reason: locked ? "wrong password, account locked" : "wrong password" } }),
+  });
+  commitDb(db);
+  if (right) return { status: 200, body: sessionUser(db, user) };
+  if (locked) fail(401, "Your session ended. Sign in again to continue.");
+  fail(422, "That is not your current password.", { field: "currentPassword" });
 }
 
 /** Find the session for a token, enforcing the idle sign-out and disabled accounts. */
@@ -168,6 +206,7 @@ export function handle(input: { method: string; path: string; body?: unknown; to
 
   try {
     if (req.method === "POST" && req.path === "/auth/login") return login(req);
+    if (req.method === "POST" && req.path === "/auth/password") return changePassword(req);
     if (req.method === "POST" && req.path === "/demo/reset") {
       resetDb();
       return { status: 200, body: { ok: true } };
@@ -194,6 +233,7 @@ export function handle(input: { method: string; path: string; body?: unknown; to
 
     const { user, session } = authenticate(base, req.token);
     if (req.method === "GET" && req.path === "/me") return { status: 200, body: sessionUser(base, user) };
+    if (user.mustChangePassword) fail(403, "Choose your own password before you continue.", { passwordChange: true });
     if (!route) return allowed.length ? { status: 405, body: { detail: "method not allowed" } } : { status: 404, body: { detail: "not found" } };
 
     const writes = req.method !== "GET";

@@ -5,6 +5,7 @@ __pycache__/
 venv/
 .pytest_cache/
 .mypy_cache/
+.ruff_cache/
 
 # Node
 node_modules/
@@ -12,6 +13,10 @@ node_modules/
 dist/
 build/
 npm-debug.log*
+# a private copy of Node.js, downloaded by scripts/start.sh
+.tools/
+# database backups made by scripts/database.sh
+/backups/
 
 # Environment and secrets
 .env
@@ -33,3 +38,6 @@ Thumbs.db
 
 # Office temp files
 ~$*
+
+# Logs
+*.log

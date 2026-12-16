@@ -93,19 +93,21 @@ export function RateBars({ rows, max, title }: { rows: BarDatum[]; max: number; 
         role="img"
         aria-label={`${title}: ${rows.map((r) => `${r.label} ${pct(r.value)}`).join(", ")}`}
       >
-        <Bar options={options} data={data} plugins={[valueLabels]} />
+        <Bar options={options} data={data} plugins={[valueLabels]} aria-hidden />
       </div>
-      <table className="sr-only">
-        <caption>{title}</caption>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.label}>
-              <th scope="row">{r.label}</th>
-              <td>{pct(r.value)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="sr-only">
+        <table>
+          <caption>{title}</caption>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.label}>
+                <th scope="row">{r.label}</th>
+                <td>{pct(r.value)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }
@@ -149,31 +151,33 @@ export function TrendLines({ labels, series, title, max = 0.35 }: { labels: stri
   return (
     <figure style={{ margin: 0 }}>
       <div className="chart-box" style={{ height: 260 }} role="img" aria-label={title}>
-        <Line options={options} data={data} />
+        <Line options={options} data={data} aria-hidden />
       </div>
-      <table className="sr-only">
-        <caption>{title}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Month</th>
-            {series.map((s) => (
-              <th scope="col" key={s.label}>
-                {s.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {labels.map((l, i) => (
-            <tr key={l}>
-              <th scope="row">{l}</th>
+      <div className="sr-only">
+        <table>
+          <caption>{title}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Month</th>
               {series.map((s) => (
-                <td key={s.label}>{s.data[i] == null ? "no data" : pct(s.data[i] as number)}</td>
+                <th scope="col" key={s.label}>
+                  {s.label}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {labels.map((l, i) => (
+              <tr key={l}>
+                <th scope="row">{l}</th>
+                {series.map((s) => (
+                  <td key={s.label}>{s.data[i] == null ? "no data" : pct(s.data[i] as number)}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }

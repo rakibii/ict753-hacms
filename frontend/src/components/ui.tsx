@@ -7,7 +7,7 @@
  * loading and error states (screen 28).
  */
 import Link from "next/link";
-import type { ComponentProps, CSSProperties, ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import type { AppointmentStatus, HistoryItem, SlotView, Tone } from "@/lib/types";
 import { STATUS_LABEL, STATUS_TONE, fmtTime } from "@/lib/format";
 import type { ApiError } from "@/lib/api/client";
@@ -75,6 +75,25 @@ export function StatusPill({ status, arrivedAt }: { status: AppointmentStatus; a
 }
 
 /* ------------------------------------------------------------------ figures */
+
+/** A table that scrolls sideways on a narrow screen. It takes keyboard focus only while there is more to see. */
+export function TableWrap({ label, children }: { label: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const seen = new ResizeObserver(() => setScrolls(el.scrollWidth > el.clientWidth + 1));
+    seen.observe(el);
+    if (el.firstElementChild) seen.observe(el.firstElementChild);
+    return () => seen.disconnect();
+  }, []);
+  return (
+    <div ref={box} className="table-wrap" {...(scrolls ? { tabIndex: 0, role: "region", "aria-label": label } : {})}>
+      {children}
+    </div>
+  );
+}
 
 export function Stat({ label, value, note }: { label: string; value: ReactNode; note?: ReactNode }) {
   return (
